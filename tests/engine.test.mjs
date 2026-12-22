@@ -109,3 +109,13 @@ test('追加攻撃を温存しても弾を保持する', () => {
   assert.equal(retained.ammo[0],1);
   assert.equal(retained.turn,1);
 });
+
+test('爆弾魔の拡張範囲は最初の分裂だけで、連鎖分裂は通常範囲', () => {
+  const board=Array.from({length:36},()=>({v:0,o:-1}));
+  board[14]={v:4,o:0}; // first split at row 2, col 2
+  board[12]={v:3,o:1}; // two cells left: reaches 4 in the expanded first wave
+  const result=resolveBoard(board,6,14,0,true);
+  assert.equal(result.waves,2);
+  assert.equal(board[0].v,0); // two cells above the chain source: not reached by normal chain radius
+  assert.equal(board[6].v,1); // one cell above the chain source: reached
+});
