@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { features, move, runMatch, bomb, resolve, DEFAULT_WEIGHTS } from '../ai/autotune.mjs';
+import { features, move, runMatch, bomb, resolve, sniperPower, DEFAULT_WEIGHTS } from '../ai/autotune.mjs';
 
 function stateWith(board) {
   return { n: 6, board, ammo: [0, 0], jobs: ['none', 'none'], ply: 0, turn: 0 };
@@ -85,7 +85,7 @@ test('スナイパーは3段階で弾Lv.1、4段階でLv.2、5段階以上でLv.
   assert.equal(result.state.ammo[0], result.res.waves >= 5 ? 3 : result.res.waves === 4 ? 2 : 1);
 });
 
-test('無職・爆弾魔・スナイパーの2人戦シミュレーションは有限手数で終了する', () => {
+test('スナイパーの弾威力は3段階で1、4段階で2、5段階以上で3', () => {\n  assert.equal(sniperPower(2), 0);\n  assert.equal(sniperPower(3), 1);\n  assert.equal(sniperPower(4), 2);\n  assert.equal(sniperPower(5), 3);\n  assert.equal(sniperPower(8), 3);\n});\n\ntest('上限手数で終了した未決着対局は引き分けとして0.5点ずつ扱う', () => {\n  const result = runMatch({ weightsA: DEFAULT_WEIGHTS, weightsB: DEFAULT_WEIGHTS, seed: 1, maxPly: 0 });\n  assert.equal(result.draw, true);\n  assert.equal(result.scoreA, 0.5);\n  assert.equal(result.scoreB, 0.5);\n});\n\ntest('無職・爆弾魔・スナイパーの2人戦シミュレーションは有限手数で終了する', () => {
   const cases = [['none','none'], ['bomb','none'], ['sniper','none'], ['bomb','sniper']];
   for (let i = 0; i < cases.length; i++) {
     const result = runMatch({ weightsA: DEFAULT_WEIGHTS, weightsB: DEFAULT_WEIGHTS, seed: 20261222 + i, jobs: cases[i] });
