@@ -159,6 +159,7 @@ export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none']
 export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],weights=DEFAULT_WEIGHTS,jobs=['none','none'],maxPly=120,nodeLimit=1800}={}){
   const started=performance.now(),games=[];
   let candidateScore=0,baselineScore=0,totalPlies=0,draws=0;
+  const seatResults={candidate:{first:0,second:0},baseline:{first:0,second:0}};
   const aggregate={candidate:{moves:0,nodes:0,elapsedMs:0,candidates:0},baseline:{moves:0,nodes:0,elapsedMs:0,candidates:0}};
   for(const seed of seeds)for(const swap of [false,true]){
     const candidateOptions={depth:2,nodeLimit},baselineOptions={depth:1,nodeLimit};
@@ -171,6 +172,8 @@ export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],wei
     const baseline=swap?result.scoreA:result.scoreB;
     const cm=result.metrics[swap?1:0],bm=result.metrics[swap?0:1];
     candidateScore+=candidate;baselineScore+=baseline;
+    seatResults.candidate[swap?'second':'first']+=candidate;
+    seatResults.baseline[swap?'first':'second']+=baseline;
     totalPlies+=result.plies;draws+=Number(result.draw);
     for(const key of Object.keys(aggregate.candidate)){
       aggregate.candidate[key]+=cm[key];aggregate.baseline[key]+=bm[key];
@@ -186,6 +189,10 @@ export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],wei
     games:count,pairedSeeds:seeds.length,
     candidateScore:candidateScore/count,baselineScore:baselineScore/count,
     scoreDelta:(candidateScore-baselineScore)/count,
+    seatScores:{
+      candidate:{first:seatResults.candidate.first/seeds.length,second:seatResults.candidate.second/seeds.length},
+      baseline:{first:seatResults.baseline.first/seeds.length,second:seatResults.baseline.second/seeds.length}
+    },
     candidateWinRate:games.filter(g=>g.candidateScore===1).length/count,
     baselineWinRate:games.filter(g=>g.baselineScore===1).length/count,
     averagePlies:totalPlies/count,draws,elapsedMs:performance.now()-started,
