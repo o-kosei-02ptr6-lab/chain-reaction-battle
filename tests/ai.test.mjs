@@ -144,4 +144,9 @@ test('探索深度の比較は同じ初期局面で先後を入れ替えて実�
   assert.ok(result.baselineMetrics.moves>0);
   assert.ok(result.candidateMetrics.averageMsPerMove>=0);
   assert.ok(result.baselineMetrics.averageNodesPerMove>=0);
+  for (const side of ['first','second']) {
+    assert.ok(result.seatScores.candidate[side]>=0 && result.seatScores.candidate[side]<=1);
+    assert.ok(result.seatScores.baseline[side]>=0 && result.seatScores.baseline[side]<=1);
+    assert.ok(Math.abs(result.seatScores.candidate[side]+result.seatScores.baseline[side]-1)<1e-9);
+  }
 });
