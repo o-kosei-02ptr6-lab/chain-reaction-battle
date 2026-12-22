@@ -123,9 +123,9 @@ test('爆弾魔の拡張範囲は最初の分裂だけで、連鎖分裂は通�
 test('同じマスへの重複キューは空の連鎖段階として数えず、分裂段階を正確に返す', () => {
   const board=Array.from({length:36},()=>({v:0,o:-1}));
   board[14]={v:4,o:0};
+  board[8]={v:3,o:1};
   board[13]={v:3,o:1};
-  board[15]={v:3,o:1};
-  board[8]={v:2,o:1};
+  board[7]={v:2,o:1};
   const result=resolveBoard(board,6,14,0,false);
   assert.equal(result.waves,3);
   assert.equal(result.total,4);
