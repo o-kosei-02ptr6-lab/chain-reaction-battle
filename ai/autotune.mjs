@@ -17,7 +17,8 @@ const BOUNDS = {
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rng32=seed=>{let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}};
-export { sniperPower };\nexport const bomb=(s,i,p)=>isBombSplit(s,i,p);
+export { sniperPower };
+export const bomb=(s,i,p)=>isBombSplit(s,i,p);
 export function resolve(s,i,p,wide=false){return resolveBoard(s.board,s.n,i,p,wide)}
 const alive=s=>livingPlayers(s);
 function normalizeState(s,p){
