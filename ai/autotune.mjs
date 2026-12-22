@@ -132,10 +132,13 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}
 
 function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={}){
   let s=createGame({players:2,seed,jobs});
+  const metrics=[{moves:0,nodes:0,elapsedMs:0,candidates:0},{moves:0,nodes:0,elapsedMs:0,candidates:0}];
   while(s.ply<maxPly&&!s.gameOver){
-    const p=s.turn,options=p===0?searchOptionsA:searchOptionsB;
-    const i=choose(s,p,p===0?wA:wB,options);
+    const p=s.turn,options=p===0?searchOptionsA:searchOptionsB,stats={};
+    const i=choose(s,p,p===0?wA:wB,{...options,stats});
     if(i===undefined)break;
+    metrics[p].moves++;metrics[p].nodes+=stats.nodes??0;
+    metrics[p].elapsedMs+=stats.elapsedMs??0;metrics[p].candidates+=stats.candidates??0;
     s=move(s,i,p,p===0?wA:wB).state;
   }
   const a=alive(s);
