@@ -120,6 +120,7 @@ test('爆弾魔の拡張範囲は最初の分裂だけで、連鎖分裂は通�
   assert.equal(board[6].v,1); // one cell above the chain source: reached
 });
 
+// Two diagonal chain sources increment one shared target; its stale duplicate queue entry is not a new wave.
 test('同じマスへの重複キューは空の連鎖段階として数えず、分裂段階を正確に返す', () => {
   const board=Array.from({length:36},()=>({v:0,o:-1}));
   board[14]={v:4,o:0};
