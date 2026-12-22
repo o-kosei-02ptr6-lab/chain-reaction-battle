@@ -130,10 +130,11 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}
   return best<0?undefined:best;
 }
 
-function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptions={}){
+function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={}){
   let s=createGame({players:2,seed,jobs});
   while(s.ply<maxPly&&!s.gameOver){
-    const p=s.turn,i=choose(s,p,p===0?wA:wB,searchOptions);
+    const p=s.turn,options=p===0?searchOptionsA:searchOptionsB;
+    const i=choose(s,p,p===0?wA:wB,options);
     if(i===undefined)break;
     s=move(s,i,p,p===0?wA:wB).state;
   }
@@ -149,43 +150,38 @@ function paired(runMatch,candidate,baseline,seeds){
   }
   return {winScore:score/games,games,averagePlies:plies/games,decisive};
 }
-export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none'],maxPly=240,searchOptions={}}){
-  return play(seed,weightsA,weightsB,jobs,maxPly,searchOptions);
+export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none'],maxPly=240,searchOptions={},searchOptionsA=searchOptions,searchOptionsB=searchOptions}){
+  return play(seed,weightsA,weightsB,jobs,maxPly,searchOptionsA,searchOptionsB);
 }
 
 /* Paired, seat-swapped comparison of one-ply and bounded alpha-beta search. */
 export function benchmarkSearch({seeds=[11,23,47,89,131],weights=DEFAULT_WEIGHTS,jobs=['none','none'],maxPly=240,nodeLimit=1800}={}){
-  const started=Date.now(),totals={baseline:0,search:0},games=[];
-  let totalPlies=0,draws=0;
+  const started=Date.now(),games=[];
+  let candidateScore=0,baselineScore=0,totalPlies=0,draws=0;
   for(const seed of seeds)for(const swap of [false,true]){
-    const baselineOptions={depth:1,nodeLimit},searchOptions={depth:2,nodeLimit};
+    const candidateOptions={depth:2,nodeLimit},baselineOptions={depth:1,nodeLimit};
     const result=runMatch({
-      weightsA:swap?weights:weights,weightsB:weights,seed,swap,jobs,maxPly,
-      searchOptions:baselineOptions
+      weightsA:weights,weightsB:weights,seed,jobs,maxPly,swap,
+      searchOptionsA:swap?baselineOptions:candidateOptions,
+      searchOptionsB:swap?candidateOptions:baselineOptions
     });
-    /* Re-run the same seed with the deeper search in the opposite seat. */
-    const deep=runMatch({
-      weightsA:weights,weightsB:weights,seed:seed+0x40000000,swap,jobs,maxPly,
-      searchOptions:searchOptions
-    });
-    const baselineScore=swap?result.scoreB:result.scoreA;
-    const deepScore=swap?deep.scoreB:deep.scoreA;
-    totals.baseline+=baselineScore;
-    totals.search+=deepScore;
-    totalPlies+=result.plies+deep.plies;
-    draws+=Number(result.draw)+Number(deep.draw);
-    games.push({seed,swap,baselineScore,deepScore,baselinePlies:result.plies,searchPlies:deep.plies});
+    const candidate=swap?result.scoreB:result.scoreA;
+    const baseline=swap?result.scoreA:result.scoreB;
+    candidateScore+=candidate;baselineScore+=baseline;
+    totalPlies+=result.plies;draws+=Number(result.draw);
+    games.push({seed,swap,candidateScore:candidate,baselineScore:baseline,plies:result.plies});
   }
   const count=games.length;
   return {
-    games:count*2,pairedSeeds:seeds.length,
-    baselineScore:totals.baseline/count,
-    searchScore:totals.search/count,
-    searchScoreDelta:(totals.search-totals.baseline)/count,
-    averagePlies:totalPlies/(count*2),draws,
+    games:count,pairedSeeds:seeds.length,
+    candidateScore:candidateScore/count,
+    baselineScore:baselineScore/count,
+    scoreDelta:(candidateScore-baselineScore)/count,
+    averagePlies:totalPlies/count,draws,
     elapsedMs:Date.now()-started,gamesDetail:games
   };
 }
+
 export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFAULT_WEIGHTS,jobs=['none','none']}={}){
   let champion={...initialWeights};const random=rng32(seed),history=[];let accepted=0;
   for(let r=0;r<rounds;r++){
