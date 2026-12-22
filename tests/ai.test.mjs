@@ -49,14 +49,15 @@ test('爆弾魔は分裂直前の周囲合計が12なら通常、13なら拡張'
   assert.equal(bomb(s, 14, 0), true);
 });
 
-test('爆弾魔の初回拡張はマンハッタン距離2までに適用する', () => {
+test('爆弾魔の初回拡張は上下左右2マスに適用し、斜め方向には適用しない', () => {
   const s = stateWith(emptyBoard());
   s.board[14] = { v: 4, o: 0 };
   const result = resolve(s, 14, 0, true);
   assert.equal(result.waves, 1);
   assert.equal(s.board[2].v, 1);
-  assert.equal(s.board[9].v, 1);
-  assert.equal(s.board[8].v, 1);
+  assert.equal(s.board[9].v, 0);
+  assert.equal(s.board[8].v, 0);
+  assert.equal(s.board[13].v, 1);
   assert.equal(s.board[0].v, 0);
 });
 
