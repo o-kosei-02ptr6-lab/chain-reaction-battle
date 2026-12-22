@@ -68,7 +68,7 @@ test('爆弾魔の拡張は最初の分裂だけ。後続の連鎖分裂は通�
   assert.equal(result.waves, 2);
   assert.equal(s.board[15].v, 0);
   assert.deepEqual(s.board[10], { v: 0, o: -1 });
-  assert.deepEqual(s.board[21], { v: 0, o: -1 });
+  assert.deepEqual(s.board[22], { v: 0, o: -1 });
 });
 
 test('スナイパーは3段階で弾Lv.1、4段階でLv.2、5段階以上でLv.3を獲得する条件を持つ', () => {
@@ -76,9 +76,8 @@ test('スナイパーは3段階で弾Lv.1、4段階でLv.2、5段階以上でLv.
   s.jobs = ['sniper', 'none'];
   s.board[14] = { v: 3, o: 0 };
   // 3段階連鎖を作る。隣接する3マスが同時に4になる配置。
-  s.board[8] = { v: 3, o: 1 };
-  s.board[13] = { v: 3, o: 1 };
   s.board[15] = { v: 3, o: 1 };
+  s.board[16] = { v: 3, o: 1 };
   const result = move(s, 14, 0);
   assert.ok(result.res.waves >= 3);
   assert.equal(result.state.ammo[0], result.res.waves >= 5 ? 3 : result.res.waves === 4 ? 2 : 1);
