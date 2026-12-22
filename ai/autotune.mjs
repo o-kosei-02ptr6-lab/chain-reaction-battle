@@ -69,15 +69,58 @@ export function features(s,p){
   const elim=oc===0?1:1/(1+oc),distance=1/Math.max(1,oc);
   return [cnt,energy,threat,s.ammo?.[p]??0,mobility,-exposure,-isolation,elim,-lossRisk,distance];
 }
-function choose(s,p,w){
-  let best=-1,bestScore=-Infinity;
+function terminalScore(s,root,ply){
+  if(!s.gameOver)return null;
+  if(s.winner===root)return 1e8-ply;
+  if(s.winner===null)return 0;
+  return -1e8+ply;
+}
+function positionScore(s,root,w){
+  const terminal=terminalScore(s,root,0);
+  if(terminal!==null)return terminal;
+  return evalScore(s,root,w)-evalScore(s,1-root,w);
+}
+function orderedMoves(s,p,w){
+  const out=[];
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
-    const t=move(s,i,p,w).state,a=alive(t);
-    const value=a.length===1?(a[0]===p?1e8:-1e8):evalScore(t,p,w)-evalScore(t,1-p,w)*.25;
-    if(value>bestScore){bestScore=value;best=i}
+    const next=move(s,i,p,w).state;
+    out.push({i,next,order:positionScore(next,p,w)});
+  }
+  out.sort((a,b)=>b.order-a.order||a.i-b.i);
+  return out;
+}
+function search(s,root,w,depth,alpha,beta,budget,ply=0){
+  budget.nodes++;
+  const terminal=terminalScore(s,root,ply);
+  if(terminal!==null)return terminal;
+  if(depth===0||budget.nodes>=budget.limit)return positionScore(s,root,w);
+  const p=s.turn, moves=orderedMoves(s,p,w);
+  if(!moves.length)return positionScore(s,root,w);
+  const maximizing=p===root;
+  let best=maximizing?-Infinity:Infinity;
+  for(const candidate of moves){
+    const value=search(candidate.next,root,w,depth-1,alpha,beta,budget,ply+1);
+    if(maximizing){best=Math.max(best,value);alpha=Math.max(alpha,best)}
+    else{best=Math.min(best,value);beta=Math.min(beta,best)}
+    if(beta<=alpha||budget.nodes>=budget.limit)break;
+  }
+  return best;
+}
+export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800}={}){
+  const budget={nodes:0,limit:nodeLimit};
+  const moves=orderedMoves(s,p,w);
+  let best=-1,bestScore=-Infinity,alpha=-Infinity;
+  for(const candidate of moves){
+    const value=search(candidate.next,p,w,depth-1,alpha,Infinity,budget,1);
+    if(value>bestScore||(value===bestScore&&candidate.i<best)){
+      bestScore=value;best=candidate.i;
+    }
+    alpha=Math.max(alpha,bestScore);
+    if(budget.nodes>=budget.limit)break;
   }
   return best<0?undefined:best;
 }
+
 function play(seed,wA,wB,jobs=['none','none'],maxPly=240){
   let s=createGame({players:2,seed,jobs});
   while(s.ply<maxPly&&!s.gameOver){
