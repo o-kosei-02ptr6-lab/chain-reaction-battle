@@ -80,9 +80,11 @@ function positionScore(s,root,w){
   if(terminal!==null)return terminal;
   return evalScore(s,root,w)-evalScore(s,1-root,w);
 }
-function orderedMoves(s,p,w){
+function orderedMoves(s,p,w,budget=null){
   const out=[];
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
+    if(budget && budget.nodes>=budget.limit) break;
+    if(budget) budget.nodes++;
     const next=move(s,i,p,w).state;
     out.push({i,next,order:positionScore(next,p,w)});
   }
@@ -90,11 +92,10 @@ function orderedMoves(s,p,w){
   return out;
 }
 function search(s,root,w,depth,alpha,beta,budget,ply=0){
-  budget.nodes++;
   const terminal=terminalScore(s,root,ply);
   if(terminal!==null)return terminal;
   if(depth===0||budget.nodes>=budget.limit)return positionScore(s,root,w);
-  const p=s.turn, moves=orderedMoves(s,p,w);
+  const p=s.turn, moves=orderedMoves(s,p,w,budget);
   if(!moves.length)return positionScore(s,root,w);
   const maximizing=p===root;
   let best=maximizing?-Infinity:Infinity;
@@ -107,14 +108,11 @@ function search(s,root,w,depth,alpha,beta,budget,ply=0){
   return best;
 }
 export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}={}){
-  const started=Date.now(),budget={nodes:0,limit:nodeLimit};
-  const moves=orderedMoves(s,p,w);
+  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit)};
+  const moves=orderedMoves(s,p,w,budget);
   let best=-1,bestScore=-Infinity,alpha=-Infinity;
-  const perMoveLimit=Math.max(1,Math.floor(nodeLimit/Math.max(1,moves.length)));
   for(const candidate of moves){
-    const local={nodes:0,limit:perMoveLimit};
-    const value=search(candidate.next,p,w,depth-1,alpha,Infinity,local,1);
-    budget.nodes+=local.nodes;
+    const value=search(candidate.next,p,w,depth-1,alpha,Infinity,budget,1);
     if(value>bestScore||(value===bestScore&&candidate.i<best)){
       bestScore=value;best=candidate.i;
     }
@@ -123,7 +121,7 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}
   if(stats){
     stats.nodes=budget.nodes;
     stats.candidates=moves.length;
-    stats.elapsedMs=Date.now()-started;
+    stats.elapsedMs=performance.now()-started;
     stats.depth=depth;
     stats.nodeLimit=nodeLimit;
   }
@@ -159,7 +157,7 @@ export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none']
 
 /* Paired, seat-swapped comparison of one-ply and bounded alpha-beta search. */
 export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],weights=DEFAULT_WEIGHTS,jobs=['none','none'],maxPly=120,nodeLimit=1800}={}){
-  const started=Date.now(),games=[];
+  const started=performance.now(),games=[];
   let candidateScore=0,baselineScore=0,totalPlies=0,draws=0;
   const aggregate={candidate:{moves:0,nodes:0,elapsedMs:0,candidates:0},baseline:{moves:0,nodes:0,elapsedMs:0,candidates:0}};
   for(const seed of seeds)for(const swap of [false,true]){
@@ -190,7 +188,7 @@ export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],wei
     scoreDelta:(candidateScore-baselineScore)/count,
     candidateWinRate:games.filter(g=>g.candidateScore===1).length/count,
     baselineWinRate:games.filter(g=>g.baselineScore===1).length/count,
-    averagePlies:totalPlies/count,draws,elapsedMs:Date.now()-started,
+    averagePlies:totalPlies/count,draws,elapsedMs:performance.now()-started,
     candidateMetrics:summarize(aggregate.candidate),baselineMetrics:summarize(aggregate.baseline),
     gamesDetail:games
   };
