@@ -16,12 +16,15 @@ test('2・3・4人戦の盤面寸法と初期配置が正しい', () => {
       const br=Math.floor(s.centres[b]/n), bc=s.centres[b]%n;
       assert.ok(Math.abs(ar-br)>1 || Math.abs(ac-bc)>1);
     }
+    const expected=Array.from({length:n*n},()=>({v:0,o:-1}));
     for(let p=0;p<players;p++) {
-      const [r,c]=[Math.floor(s.centres[p]/n),s.centres[p]%n];
-      const cardinal=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([y,x])=>y>=0&&x>=0&&y<n&&x<n);
-      for(const [y,x] of cardinal) assert.deepEqual(s.board[y*n+x],{v:1,o:p});
-      assert.deepEqual(s.board[s.centres[p]],{v:0,o:-1});
+      const r=Math.floor(s.centres[p]/n),c=s.centres[p]%n;
+      for(const [y,x] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]) {
+        if(y>=0&&x>=0&&y<n&&x<n) expected[y*n+x]={v:1,o:p};
+      }
+      assert.deepEqual(expected[s.centres[p]],{v:0,o:-1});
     }
+    assert.deepEqual(s.board,expected);
   }
 });
 
@@ -68,8 +71,7 @@ test('スナイパーは通常連鎖3段階後に弾を得て、追加攻撃で�
   assert.deepEqual(moved.state.pendingShot,{player:0,power:1});
   assert.ok(legalShotTargets(moved.state,0).includes(23));
   const shot=playSniperShot(moved.state,23);
-  assert.equal(shot.board[23].o,0);
-  assert.equal(shot.board[23].v,0);
+  assert.deepEqual(shot.board[23],{v:0,o:-1});
   assert.equal(shot.ammo[0],0);
   assert.equal(shot.pendingShot,null);
   assert.equal(shot.turn,1);
