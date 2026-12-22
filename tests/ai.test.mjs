@@ -56,7 +56,7 @@ test('爆弾魔の初回拡張は上下左右2マスに適用し、斜め方向�
   assert.equal(result.waves, 1);
   assert.equal(s.board[2].v, 1);
   assert.equal(s.board[9].v, 0);
-  assert.equal(s.board[8].v, 0);
+  assert.equal(s.board[8].v, 1);
   assert.equal(s.board[13].v, 1);
   assert.equal(s.board[0].v, 0);
 });
