@@ -140,7 +140,7 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
   }
   const a=alive(s);
   const scoreA=s.gameOver?(s.winner===0?1:s.winner===null?.5:0):.5;
-  return {scoreA,scoreB:1-scoreA,plies:s.ply,draw:!s.gameOver||s.draw||a.length!==1};
+  return {scoreA,scoreB:1-scoreA,plies:s.ply,draw:!s.gameOver||s.draw||a.length!==1,metrics};
 }
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
@@ -155,9 +155,10 @@ export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none']
 }
 
 /* Paired, seat-swapped comparison of one-ply and bounded alpha-beta search. */
-export function benchmarkSearch({seeds=[11,23,47,89,131],weights=DEFAULT_WEIGHTS,jobs=['none','none'],maxPly=240,nodeLimit=1800}={}){
+export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],weights=DEFAULT_WEIGHTS,jobs=['none','none'],maxPly=120,nodeLimit=1800}={}){
   const started=Date.now(),games=[];
   let candidateScore=0,baselineScore=0,totalPlies=0,draws=0;
+  const aggregate={candidate:{moves:0,nodes:0,elapsedMs:0,candidates:0},baseline:{moves:0,nodes:0,elapsedMs:0,candidates:0}};
   for(const seed of seeds)for(const swap of [false,true]){
     const candidateOptions={depth:2,nodeLimit},baselineOptions={depth:1,nodeLimit};
     const result=runMatch({
@@ -167,18 +168,28 @@ export function benchmarkSearch({seeds=[11,23,47,89,131],weights=DEFAULT_WEIGHTS
     });
     const candidate=swap?result.scoreB:result.scoreA;
     const baseline=swap?result.scoreA:result.scoreB;
+    const cm=result.metrics[swap?1:0],bm=result.metrics[swap?0:1];
     candidateScore+=candidate;baselineScore+=baseline;
     totalPlies+=result.plies;draws+=Number(result.draw);
+    for(const key of Object.keys(aggregate.candidate)){
+      aggregate.candidate[key]+=cm[key];aggregate.baseline[key]+=bm[key];
+    }
     games.push({seed,swap,candidateScore:candidate,baselineScore:baseline,plies:result.plies});
   }
   const count=games.length;
+  const summarize=x=>({moves:x.moves,nodes:x.nodes,elapsedMs:x.elapsedMs,
+    averageMsPerMove:x.moves?x.elapsedMs/x.moves:0,
+    averageNodesPerMove:x.moves?x.nodes/x.moves:0,
+    averageCandidatesPerMove:x.moves?x.candidates/x.moves:0});
   return {
     games:count,pairedSeeds:seeds.length,
-    candidateScore:candidateScore/count,
-    baselineScore:baselineScore/count,
+    candidateScore:candidateScore/count,baselineScore:baselineScore/count,
     scoreDelta:(candidateScore-baselineScore)/count,
-    averagePlies:totalPlies/count,draws,
-    elapsedMs:Date.now()-started,gamesDetail:games
+    candidateWinRate:games.filter(g=>g.candidateScore===1).length/count,
+    baselineWinRate:games.filter(g=>g.baselineScore===1).length/count,
+    averagePlies:totalPlies/count,draws,elapsedMs:Date.now()-started,
+    candidateMetrics:summarize(aggregate.candidate),baselineMetrics:summarize(aggregate.baseline),
+    gamesDetail:games
   };
 }
 
