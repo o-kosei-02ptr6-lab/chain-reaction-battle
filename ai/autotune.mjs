@@ -24,7 +24,7 @@ function makeGame(seed,job0='none',job1='none'){
  return {n,board,turn:0,ammo:[0,0],jobs:[job0,job1],ply:0,seed};
 }
 function alive(s){return [0,1].filter(p=>s.board.some(c=>c.o===p))}
-function bomb(s,i,p){return s.jobs[p]==='bomb'&&neighbors(s.n,i,true).reduce((a,j)=>a+s.board[j].v,0)>13}
+function bomb(s,i,p){return s.jobs[p]==='bomb'&&neighbors(s.n,i,true).reduce((a,j)=>a+s.board[j].v,0)>=13}
 function resolve(s,i,p,wide=false){let q=[{i,wide}],waves=0,total=0;while(q.length){waves++;const next=[];for(const x of q){const b=s.board[x.i];if(b.v<4)continue;const rad=x.wide?2:1;b.v=0;b.o=-1;total++;for(const j of neighbors(s.n,x.i,false,rad)){s.board[j].v++;s.board[j].o=p;if(s.board[j].v>=4)next.push({i:j,wide:false})}}q=next;if(waves>80)throw Error('split loop guard')}return {waves,total}}
 function clone(s){return {...s,board:s.board.map(c=>({...c})),ammo:[...s.ammo],jobs:[...s.jobs]}}
 function move(s,i,p,w=DEFAULT_WEIGHTS){const t=clone(s),wide=bomb(t,i,p);t.board[i].v++;let res={waves:0,total:0};if(t.board[i].v>=4)res=resolve(t,i,p,wide);if(alive(t).length<=1)return {state:t,res};if(t.jobs[p]==='sniper'&&res.waves>=3)t.ammo[p]=Math.max(t.ammo[p],res.waves>=5?3:res.waves===4?2:1);
