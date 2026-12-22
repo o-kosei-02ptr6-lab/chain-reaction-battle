@@ -2,6 +2,8 @@ name: Rule audit tests
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 
 concurrency:
   group: chain-reaction-rule-audit
