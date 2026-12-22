@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { features, move, runMatch, bomb, resolve, sniperPower, DEFAULT_WEIGHTS } from '../ai/autotune.mjs';
+import { features, move, runMatch, bomb, resolve, sniperPower, DEFAULT_WEIGHTS, choose } from '../ai/autotune.mjs';
 
 function stateWith(board) {
   return { n: 6, board, ammo: [0, 0], jobs: ['none', 'none'], ply: 0, turn: 0 };
@@ -107,4 +107,13 @@ test('無職・爆弾魔・スナイパーの2人戦シミュレーションは�
     assert.ok(result.plies >= 0 && result.plies <= 240);
     assert.ok(Number.isFinite(result.scoreA) && Number.isFinite(result.scoreB));
   }
+});
+
+test('2人戦の探索AIは合法手を返し、同じ局面では決定的に選択する', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261222});
+  const first=choose(s, s.turn, DEFAULT_WEIGHTS, {depth:2,nodeLimit:250});
+  const second=choose(s, s.turn, DEFAULT_WEIGHTS, {depth:2,nodeLimit:250});
+  assert.ok(s.board[first]?.o===s.turn);
+  assert.equal(first,second);
 });
