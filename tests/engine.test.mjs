@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGame, livingPlayers, isBombSplit, resolveBoard, playMove,
-  legalShotTargets, playSniperShot, retainSniperShot
+  legalShotTargets, playSniperShot, retainSniperShot, sniperPower
 } from '../ai/engine.mjs';
 
 test('2・3・4人戦の盤面寸法と初期配置が正しい', () => {
@@ -118,4 +118,16 @@ test('爆弾魔の拡張範囲は最初の分裂だけで、連鎖分裂は通�
   assert.equal(result.waves,2);
   assert.equal(board[0].v,0); // two cells above the chain source: not reached by normal chain radius
   assert.equal(board[6].v,1); // one cell above the chain source: reached
+});
+
+test('同じマスへの重複キューは空の連鎖段階として数えず、分裂段階を正確に返す', () => {
+  const board=Array.from({length:36},()=>({v:0,o:-1}));
+  board[14]={v:4,o:0};
+  board[13]={v:3,o:1};
+  board[15]={v:3,o:1};
+  board[8]={v:2,o:1};
+  const result=resolveBoard(board,6,14,0,false);
+  assert.equal(result.waves,3);
+  assert.equal(result.total,4);
+  assert.equal(sniperPower(result.waves),1);
 });
