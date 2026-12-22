@@ -21,18 +21,19 @@ export function sniperPower(waves){return waves>=5?3:waves===4?2:waves>=3?1:0}
 export function resolveBoard(board,n,start,p,wide=false){
   let queue=[{i:start,wide}],waves=0,total=0;
   while(queue.length){
-    waves++;
     const next=[];
+    let splitThisWave=0;
     for(const item of queue){
       const cell=board[item.i];
       if(cell.v<4)continue;
       const range=item.wide?2:1;
-      cell.v=0;cell.o=-1;total++;
+      cell.v=0;cell.o=-1;total++;splitThisWave++;
       for(const j of neighbors(n,item.i,false,range)){
         board[j].v++;board[j].o=p;
         if(board[j].v>=4)next.push({i:j,wide:false});
       }
     }
+    if(splitThisWave>0)waves++;
     queue=next;
     if(waves>n*n*4)throw new Error('split loop safety guard');
   }
