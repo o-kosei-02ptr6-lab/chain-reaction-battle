@@ -2,8 +2,6 @@ name: Rule audit tests
 
 on:
   workflow_dispatch:
-  push:
-    branches: [setup/rule-audit-and-ai]
   pull_request:
     branches: [main]
 
