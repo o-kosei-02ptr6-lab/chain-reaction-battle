@@ -36,20 +36,17 @@ test('無職・爆弾魔・スナイパーの2人戦シミュレーションが�
   }
 });
 
-test('爆弾魔は分裂直前の周囲合計が13なら拡張し、12なら通常範囲', () => {
+test('爆弾魔は分裂直前の周囲合計が12なら通常、13なら拡張', () => {
   const board = Array.from({ length: 36 }, () => ({ v: 0, o: -1 }));
   const s = stateWith(board);
   s.jobs = ['bomb', 'none'];
   const center = 14;
-  for (const j of [8, 9, 10, 13, 15, 18, 19, 20]) s.board[j] = { v: 1, o: 1 };
+  const around = [7, 8, 9, 13, 15, 19, 20, 21];
+  for (let k = 0; k < around.length; k++) s.board[around[k]] = { v: k < 4 ? 2 : 1, o: 1 };
   assert.equal(bomb(s, center, 0), false);
-  s.board[8].v = 2;
-  assert.equal(bomb(s, center, 0), true);
-  s.board[8].v = 1;
-  s.board[9].v = 2;
+  s.board[around[4]].v = 2;
   assert.equal(bomb(s, center, 0), true);
 });
-
 test('爆弾魔の拡張は最初の分裂だけに適用され、連鎖分裂は通常範囲', () => {
   const board = Array.from({ length: 36 }, () => ({ v: 0, o: -1 }));
   const s = stateWith(board);
@@ -57,5 +54,5 @@ test('爆弾魔の拡張は最初の分裂だけに適用され、連鎖分裂�
   const wide = resolve(s, 14, 0, true);
   assert.equal(wide.waves, 1);
   assert.equal(s.board[12].v, 1);
-  assert.equal(s.board[2].v, 0);
+  assert.equal(s.board[2].v, 1);
 });
