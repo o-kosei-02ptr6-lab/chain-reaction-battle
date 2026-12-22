@@ -140,4 +140,8 @@ test('探索深度の比較は同じ初期局面で先後を入れ替えて実�
   assert.ok(Math.abs(result.candidateScore+result.baselineScore-1)<1e-9);
   assert.equal(result.gamesDetail[0].seed,result.gamesDetail[1].seed);
   assert.notEqual(result.gamesDetail[0].swap,result.gamesDetail[1].swap);
+  assert.ok(result.candidateMetrics.moves>0);
+  assert.ok(result.baselineMetrics.moves>0);
+  assert.ok(result.candidateMetrics.averageMsPerMove>=0);
+  assert.ok(result.baselineMetrics.averageNodesPerMove>=0);
 });
