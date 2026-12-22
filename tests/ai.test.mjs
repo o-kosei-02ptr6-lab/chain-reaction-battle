@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { features, move, runMatch, bomb, resolve, sniperPower, DEFAULT_WEIGHTS, choose } from '../ai/autotune.mjs';
+import { features, move, runMatch, bomb, resolve, sniperPower, DEFAULT_WEIGHTS, choose, benchmarkSearch } from '../ai/autotune.mjs';
 
 function stateWith(board) {
   return { n: 6, board, ammo: [0, 0], jobs: ['none', 'none'], ply: 0, turn: 0 };
@@ -116,4 +116,28 @@ test('2人戦の探索AIは合法手を返し、同じ局面では決定的に�
   const second=choose(s, s.turn, DEFAULT_WEIGHTS, {depth:2,nodeLimit:250});
   assert.ok(s.board[first]?.o===s.turn);
   assert.equal(first,second);
+});
+
+
+test('探索AIは探索ノード数・候補数・所要時間を計測できる', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261222});
+  const stats={};
+  const selected=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:2,nodeLimit:250,stats});
+  assert.ok(s.board[selected]?.o===s.turn);
+  assert.ok(stats.nodes>0 && stats.nodes<=250);
+  assert.ok(stats.candidates>0);
+  assert.ok(stats.elapsedMs>=0);
+  assert.equal(stats.depth,2);
+});
+
+test('探索深度の比較は同じ初期局面で先後を入れ替えて実施する', () => {
+  const result=benchmarkSearch({seeds:[20261222],maxPly:4,nodeLimit:80});
+  assert.equal(result.games,2);
+  assert.equal(result.pairedSeeds,1);
+  assert.ok(Number.isFinite(result.candidateScore));
+  assert.ok(Number.isFinite(result.baselineScore));
+  assert.ok(Math.abs(result.candidateScore+result.baselineScore-1)<1e-9);
+  assert.equal(result.gamesDetail[0].seed,result.gamesDetail[1].seed);
+  assert.notEqual(result.gamesDetail[0].swap,result.gamesDetail[1].swap);
 });
