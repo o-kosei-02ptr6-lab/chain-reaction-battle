@@ -17,7 +17,6 @@ test('2・3・4人戦の盤面寸法と初期配置が正しい', () => {
       assert.ok(Math.abs(ar-br)>1 || Math.abs(ac-bc)>1);
     }
     for(let p=0;p<players;p++) {
-      const expected=s.centres.reduce((_,__,k)=>_,0);
       const [r,c]=[Math.floor(s.centres[p]/n),s.centres[p]%n];
       const cardinal=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([y,x])=>y>=0&&x>=0&&y<n&&x<n);
       for(const [y,x] of cardinal) assert.deepEqual(s.board[y*n+x],{v:1,o:p});
