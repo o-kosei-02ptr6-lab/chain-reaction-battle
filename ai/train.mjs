@@ -7,7 +7,7 @@ const previous=JSON.parse(fs.readFileSync(path,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
 
-// Keep tuning deterministic, but use a fresh, recorded holdout for every run.
+// Search-depth-4 iterative-deepening trial; use a fresh, recorded holdout for every run.
 // This prevents repeated training runs from gradually overfitting one public seed list.
 const tuned=tune({
   rounds:18,
