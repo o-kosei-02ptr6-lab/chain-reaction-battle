@@ -1,10 +1,14 @@
 import fs from 'node:fs';
-import { DEFAULT_WEIGHTS, tune, runMatch } from './autotune.mjs';
+import { randomBytes } from 'node:crypto';
+import { tune, runMatch } from './autotune.mjs';
 
 const path='ai/weights.json';
 const previous=JSON.parse(fs.readFileSync(path,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
+
+// Keep tuning deterministic, but use a fresh, recorded holdout for every run.
+// This prevents repeated training runs from gradually overfitting one public seed list.
 const tuned=tune({
   rounds:6,
   seedsPerRound:8,
@@ -13,42 +17,91 @@ const tuned=tune({
   jobs:['none','none']
 });
 
-// Independent, seat-swapped holdout. Only persist a candidate that clears this gate.
-const validationSeeds=Array.from({length:50},(_,i)=>900001+i*101);
-let score=0,wins=0,losses=0,draws=0;
-for(const seed of validationSeeds)for(const swap of [false,true]){
-  const r=runMatch({
-    weightsA:swap?baseline:tuned.weights,
-    weightsB:swap?tuned.weights:baseline,
-    seed,
-    jobs:['none','none'],
-    maxPly:180,
-    searchOptions:{depth:2,nodeLimit:1800}
-  });
-  const candidateScore=swap?r.scoreB:r.scoreA;
-  score+=candidateScore;
-  if(candidateScore===1)wins++;else if(candidateScore===0)losses++;else draws++;
+const validationGamesPerSeat=200;
+const seedSet=new Set();
+while(seedSet.size<validationGamesPerSeat){
+  seedSet.add(randomBytes(4).readUInt32LE(0)||1);
 }
-const validationScore=score/(validationSeeds.length*2);
-const adopted=tuned.accepted>0&&validationScore>=0.55;
+const validationSeeds=[...seedSet];
+let score=0,wins=0,losses=0,draws=0;
+let firstScore=0,secondScore=0;
+const outcomes=[];
+for(const seed of validationSeeds){
+  // Each seed is a paired comparison: both agents play once as first and once as second.
+  for(const swap of [false,true]){
+    const r=runMatch({
+      weightsA:swap?baseline:tuned.weights,
+      weightsB:swap?tuned.weights:baseline,
+      seed,
+      jobs:['none','none'],
+      maxPly:180,
+      searchOptions:{depth:2,nodeLimit:1800}
+    });
+    const candidateScore=swap?r.scoreB:r.scoreA;
+    score+=candidateScore;
+    if(swap)secondScore+=candidateScore;else firstScore+=candidateScore;
+    outcomes.push(candidateScore);
+    if(candidateScore===1)wins++;else if(candidateScore===0)losses++;else draws++;
+  }
+}
+const validationGames=outcomes.length;
+const validationScore=score/validationGames;
+const variance=outcomes.reduce((sum,x)=>sum+(x-validationScore)**2,0)/(validationGames-1);
+const standardError=Math.sqrt(variance/validationGames);
+const confidence95={
+  lower:Math.max(0,validationScore-1.96*standardError),
+  upper:Math.min(1,validationScore+1.96*standardError)
+};
+const seatScores={
+  first:firstScore/validationSeeds.length,
+  second:secondScore/validationSeeds.length
+};
+// Require both a meaningful point estimate and evidence that the result is above parity.
+// Also reject candidates that only win from one seat.
+const adopted=tuned.accepted>0 &&
+  validationScore>=0.55 &&
+  confidence95.lower>0.50 &&
+  seatScores.first>=0.50 &&
+  seatScores.second>=0.50;
 const finalWeights=adopted?tuned.weights:baseline;
 const report={
   generatedAt:new Date().toISOString(),
-  configuration:{rounds:6,seedsPerRound:8,trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),validationGames:100,maxPly:180,nodeLimit:1800,seatSwapped:true},
+  configuration:{
+    rounds:6,seedsPerRound:8,
+    trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),
+    validationGames,validationSeeds:validationSeeds.length,
+    validationSeedsList:validationSeeds,
+    maxPly:180,nodeLimit:1800,seatSwapped:true,
+    validationMethod:'fresh paired seeds; candidate and baseline swap seats; score 1/0.5/0'
+  },
   previousWeights:baseline,
   proposedWeights:tuned.weights,
   acceptedRounds:tuned.accepted,
   attemptedRounds:tuned.attempted,
-  validation:{games:100,score:validationScore,wins,losses,draws,adoptionThreshold:0.55},
-  adopted,
-  finalWeights,
-  history:tuned.history,
+  validation:{
+    games:validationGames,score:validationScore,wins,losses,draws,
+    seatScores,standardError,confidence95,
+    adoptionThreshold:0.55,requiredLowerBound:0.50
+  },
+  adopted,finalWeights,history:tuned.history,
   elapsedMs:Date.now()-started
 };
 fs.mkdirSync('artifacts',{recursive:true});
 fs.writeFileSync('artifacts/training-report.json',JSON.stringify(report,null,2));
 if(adopted){
-  const updated={...previous,weights:finalWeights,accepted:(previous.accepted??0)+tuned.accepted,attempted:(previous.attempted??0)+tuned.attempted,history:[...(previous.history??[]),...tuned.history].slice(-100),lastTraining:{generatedAt:report.generatedAt,validationScore,validationGames:100}};
+  const updated={
+    ...previous,weights:finalWeights,
+    accepted:(previous.accepted??0)+tuned.accepted,
+    attempted:(previous.attempted??0)+tuned.attempted,
+    history:[...(previous.history??[]),...tuned.history].slice(-100),
+    lastTraining:{
+      generatedAt:report.generatedAt,validationScore,validationGames,
+      confidence95,seatScores
+    }
+  };
   fs.writeFileSync(path,JSON.stringify(updated,null,2)+'\\n');
 }
-console.log(JSON.stringify({acceptedRounds:tuned.accepted,validation:report.validation,adopted,elapsedMs:report.elapsedMs},null,2));
+console.log(JSON.stringify({
+  acceptedRounds:tuned.accepted,validation:report.validation,adopted,
+  elapsedMs:report.elapsedMs
+},null,2));
