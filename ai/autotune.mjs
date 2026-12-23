@@ -25,7 +25,7 @@ function normalizeState(s,p){
     n:s.n, players:2, centres:[...(s.centres??[])],
     board:s.board.map(c=>({...c})), jobs:[...(s.jobs??['none','none'])],
     ammo:[...(s.ammo??[0,0])], turn:p, ply:s.ply??0,
-    gameOver:false,winner:null,draw:false,pendingShot:null
+    gameOver:false,winner:null,draw:false,pendingShot:s.pendingShot?{...s.pendingShot}:null
   };
 }
 function evalScore(s,p,w){
