@@ -1,24 +1,39 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連鎖分裂バトル - 暫定AI対戦</title>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111820">
+<title>連鎖分裂バトル v10</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#111820;color:#f3f6fa;font-family:system-ui,sans-serif}main{max-width:760px;margin:auto;padding:14px}h1{font-size:24px}.panel{background:#1b2631;border:1px solid #3b4b5b;border-radius:12px;padding:12px;margin:12px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button,select{font:inherit;color:white;background:#2b3b4b;border:1px solid #53687b;border-radius:8px;padding:8px}button:disabled{opacity:.4}#board{display:grid;gap:5px;width:min(94vw,590px);margin:14px auto}.cell{aspect-ratio:1;padding:0;display:grid;place-items:center;background:#273746;border:1px solid #43586a;border-radius:5px;font-weight:800;font-size:clamp(14px,4vw,27px)}.p0{background:#d94b4b}.p1{background:#397fd0}.cell.p0,.cell.p1{color:white;border-radius:50%;margin:4%;}.stats{display:flex;gap:12px;flex-wrap:wrap}.muted{color:#b9c6d2;font-size:13px}.log{max-height:120px;overflow:auto;font-size:13px;line-height:1.6}
-</style></head><body><main><h1>連鎖分裂バトル</h1>
-<section class="panel"><div class="row"><label>あなたの役職 <select id="humanJob"><option value="none">無職</option><option value="bomb">爆弾魔</option><option value="sniper">スナイパー</option></select></label><label>暫定AIの役職 <select id="aiJob"><option value="none">無職</option><option value="bomb">爆弾魔</option><option value="sniper">スナイパー</option></select></label><button id="start">新しい対局</button></div><p class="muted">2人戦・あなたが先手です。最初に中心を選び、続いてAIの中心を自動選択します。暫定AIは深さ2・最大1800ノードで探索します。</p></section>
-<section class="panel"><div class="stats"><b id="turn">開始してください</b><span id="counts" class="muted"></span></div><p id="status" class="muted">「新しい対局」を押してください。</p><div id="board"></div><div class="row"><button id="retain" hidden>スナイパー弾を温存</button></div></section>
-<section class="panel"><b>対局ログ</b><div id="log" class="log"></div></section>
+body{margin:0;padding:24px;background:#111820;color:#f3f6fa;font-family:system-ui,sans-serif}
+main{max-width:640px;margin:10vh auto;text-align:center}
+p{line-height:1.7;color:#c7d2dc}
+#status{padding:14px;border:1px solid #526273;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>連鎖分裂バトル v10</h1>
+<p id="status">ゲーム画面を読み込んでいます…</p>
+<noscript>このゲームを起動するにはJavaScriptを有効にしてください。</noscript>
+</main>
 <script type="module">
-import { playMove, legalShotTargets, playSniperShot, retainSniperShot, neighbors } from '../ai/engine.mjs';
-import { choose, chooseShot } from '../ai/autotune.mjs';
-const $=id=>document.getElementById(id), colors=['#d94b4b','#397fd0'];
-let state=null,phase='idle',centres=[],pending=null,aiBusy=false;
-function say(t){$('log').insertAdjacentHTML('afterbegin','<div>'+t+'</div>')}
-function setupBoard(){const n=6,board=Array.from({length:36},()=>({v:0,o:-1}));for(let p=0;p<2;p++)for(const i of neighbors(n,centres[p],false))board[i]={v:1,o:p};state={n,players:2,centres:[...centres],board,jobs:[$('humanJob').value,$('aiJob').value],ammo:[0,0],turn:0,ply:0,gameOver:false,winner:null,draw:false,pendingShot:null};phase='play';say('初期配置が完了。あなたの手番です。');render()}
-function blocked(i){const r=Math.floor(i/6),c=i%6;return centres.some(j=>Math.abs(Math.floor(j/6)-r)<=1&&Math.abs(j%6-c)<=1)}
-function start(){centres=[];state=null;pending=null;phase='centre';$('log').innerHTML='';$('status').textContent='あなたの中心マスを選んでください。';say('あなたの中心マスを選択してください。');render()}
-function render(){const b=$('board');b.style.gridTemplateColumns='repeat(6,1fr)';b.innerHTML='';for(let i=0;i<36;i++){const cell=state?.board[i],el=document.createElement('button');el.className='cell';if(cell?.o>=0){el.classList.add('p'+cell.o);el.textContent=cell.v}else if(phase==='centre'&&blocked(i)){el.disabled=true;el.textContent='×'}else if(phase==='centre'&&centres.includes(i)){el.disabled=true}el.disabled=el.disabled||phase==='end'||aiBusy||(phase==='play'&&state?.turn!==0)||(pending&& !legalShotTargets(state,0).includes(i));el.onclick=()=>click(i);b.append(el)}
-if(state){$('turn').textContent=phase==='end'?(state.winner===0?'あなたの勝利！':'暫定AIの勝利！'):pending?'スナイパー追加攻撃':state.turn===0?'あなたの手番':'暫定AIの思考中';$('counts').textContent='あなた '+state.board.filter(x=>x.o===0).length+' ／ AI '+state.board.filter(x=>x.o===1).length;$('retain').hidden=!pending;$('status').textContent=pending?'緑色の対象マスを選ぶか、弾を温存してください。':phase==='end'?'対局終了':'自分の色のマスを選んでください。'}}
-function click(i){if(phase==='centre'){if(blocked(i)||centres.includes(i))return;centres.push(i);say('あなたが中心を選択。');let opts=Array.from({length:36},(_,j)=>j).filter(j=>!blocked(j)&&!centres.includes(j));centres.push(opts[Math.floor(opts.length/2)]);say('暫定AIが中心を選択。');setupBoard();return}if(pending){if(!legalShotTargets(state,0).includes(i))return;state=playSniperShot(state,i);pending=false;afterTurn();return}if(state?.turn!==0||state.board[i].o!==0)return;const r=playMove(state,i);state=r.state;say('あなた：マス '+(i+1)+' を選択、分裂 '+r.split.waves+' 段。');if(state.pendingShot){pending=true;render();return}afterTurn()}
-function afterTurn(){if(state.gameOver){phase='end';say(state.winner===0?'あなたの勝利！':'暫定AIの勝利！');render();return}render();if(state.turn===1)setTimeout(aiTurn,250)}
-function aiTurn(){if(!state||state.gameOver||state.turn!==1)return;aiBusy=true;render();setTimeout(()=>{try{const i=choose(state,1,undefined,{depth:2,nodeLimit:1800});if(i===undefined){phase='end';return}const r=playMove(state,i);state=r.state;say('暫定AI：マス '+(i+1)+' を選択、分裂 '+r.split.waves+' 段。');if(state.pendingShot){const target=chooseShot(state,1);if(target!==undefined){state=playSniperShot(state,target);say('暫定AIが評価に基づきスナイパー追加攻撃。')}else state=retainSniperShot(state)}aiBusy=false;afterTurn()}catch(e){aiBusy=false;$('status').textContent='AIエラー：'+e.message;render()}},30)}
-$('start').onclick=start;$('retain').onclick=()=>{if(!pending)return;state=retainSniperShot(state);pending=false;afterTurn()};render();
-</script></main></body></html>
+const status=document.getElementById('status');
+try{
+  if(!('DecompressionStream' in globalThis)) throw new Error('このブラウザは圧縮ファイルの展開に対応していません。iOSを最新に更新してSafariで開いてください。');
+  const response=await fetch('./v10.html.gz.b64',{cache:'no-store'});
+  if(!response.ok) throw new Error('ゲーム本体を取得できませんでした（HTTP '+response.status+'）。');
+  const encoded=(await response.text()).trim();
+  const binary=atob(encoded);
+  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const html=await new Response(stream).text();
+  if(!html.includes('連鎖分裂バトル')||!html.includes('../ai/autotune.mjs')) throw new Error('ゲーム本体の内容を確認できませんでした。');
+  document.open();document.write(html);document.close();
+}catch(error){
+  status.textContent='起動できませんでした：'+(error?.message??String(error));
+}
+</script>
+</body>
+</html>
