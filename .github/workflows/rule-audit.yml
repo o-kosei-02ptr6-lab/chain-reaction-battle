@@ -2,6 +2,11 @@ name: Rule audit tests
 
 on:
   workflow_dispatch:
+  push:
+    branches: [setup/rule-audit-and-ai]
+    paths:
+      - 'web/**'
+      - '.github/workflows/rule-audit.yml'
   pull_request:
     branches: [main]
 
@@ -22,6 +27,8 @@ jobs:
           node-version: 20
       - name: Syntax check
         run: npm run check
+      - name: Browser module syntax check
+        run: node --input-type=module --check < <(sed -n '/<script type="module">/,/<\\/script>/p' web/index.html | sed '1d;$d')
       - name: Run rule and AI tests
         run: npm test
       - name: Run paired search benchmark
