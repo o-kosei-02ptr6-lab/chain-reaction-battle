@@ -8,7 +8,7 @@
 <section class="panel"><b>対局ログ</b><div id="log" class="log"></div></section>
 <script type="module">
 import { playMove, legalShotTargets, playSniperShot, retainSniperShot, neighbors } from '../ai/engine.mjs';
-import { choose } from '../ai/autotune.mjs';
+import { choose, chooseShot } from '../ai/autotune.mjs';
 const $=id=>document.getElementById(id), colors=['#d94b4b','#397fd0'];
 let state=null,phase='idle',centres=[],pending=null,aiBusy=false;
 function say(t){$('log').insertAdjacentHTML('afterbegin','<div>'+t+'</div>')}
@@ -19,6 +19,6 @@ function render(){const b=$('board');b.style.gridTemplateColumns='repeat(6,1fr)'
 if(state){$('turn').textContent=phase==='end'?(state.winner===0?'あなたの勝利！':'暫定AIの勝利！'):pending?'スナイパー追加攻撃':state.turn===0?'あなたの手番':'暫定AIの思考中';$('counts').textContent='あなた '+state.board.filter(x=>x.o===0).length+' ／ AI '+state.board.filter(x=>x.o===1).length;$('retain').hidden=!pending;$('status').textContent=pending?'緑色の対象マスを選ぶか、弾を温存してください。':phase==='end'?'対局終了':'自分の色のマスを選んでください。'}}
 function click(i){if(phase==='centre'){if(blocked(i)||centres.includes(i))return;centres.push(i);say('あなたが中心を選択。');let opts=Array.from({length:36},(_,j)=>j).filter(j=>!blocked(j)&&!centres.includes(j));centres.push(opts[Math.floor(opts.length/2)]);say('暫定AIが中心を選択。');setupBoard();return}if(pending){if(!legalShotTargets(state,0).includes(i))return;state=playSniperShot(state,i);pending=false;afterTurn();return}if(state?.turn!==0||state.board[i].o!==0)return;const r=playMove(state,i);state=r.state;say('あなた：マス '+(i+1)+' を選択、分裂 '+r.split.waves+' 段。');if(state.pendingShot){pending=true;render();return}afterTurn()}
 function afterTurn(){if(state.gameOver){phase='end';say(state.winner===0?'あなたの勝利！':'暫定AIの勝利！');render();return}render();if(state.turn===1)setTimeout(aiTurn,250)}
-function aiTurn(){if(!state||state.gameOver||state.turn!==1)return;aiBusy=true;render();setTimeout(()=>{try{const i=choose(state,1,undefined,{depth:2,nodeLimit:1800});if(i===undefined){phase='end';return}const r=playMove(state,i);state=r.state;say('暫定AI：マス '+(i+1)+' を選択、分裂 '+r.split.waves+' 段。');if(state.pendingShot){const targets=legalShotTargets(state,1);if(targets.length){state=playSniperShot(state,targets[0]);say('暫定AIがスナイパー追加攻撃。')}else state=retainSniperShot(state)}aiBusy=false;afterTurn()}catch(e){aiBusy=false;$('status').textContent='AIエラー：'+e.message;render()}},30)}
+function aiTurn(){if(!state||state.gameOver||state.turn!==1)return;aiBusy=true;render();setTimeout(()=>{try{const i=choose(state,1,undefined,{depth:2,nodeLimit:1800});if(i===undefined){phase='end';return}const r=playMove(state,i);state=r.state;say('暫定AI：マス '+(i+1)+' を選択、分裂 '+r.split.waves+' 段。');if(state.pendingShot){const target=chooseShot(state,1);if(target!==undefined){state=playSniperShot(state,target);say('暫定AIが評価に基づきスナイパー追加攻撃。')}else state=retainSniperShot(state)}aiBusy=false;afterTurn()}catch(e){aiBusy=false;$('status').textContent='AIエラー：'+e.message;render()}},30)}
 $('start').onclick=start;$('retain').onclick=()=>{if(!pending)return;state=retainSniperShot(state);pending=false;afterTurn()};render();
 </script></main></body></html>
