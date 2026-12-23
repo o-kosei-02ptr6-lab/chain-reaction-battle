@@ -36,7 +36,7 @@ for(const seed of validationSeeds){
       seed,
       jobs:['none','none'],
       maxPly:180,
-      searchOptions:{depth:2,nodeLimit:1800}
+      searchOptions:{depth:4,nodeLimit:1800}
     });
     const candidateScore=swap?r.scoreB:r.scoreA;
     score+=candidateScore;
