@@ -1,0 +1,53 @@
+name: AI weight training
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [setup/rule-audit-and-ai]
+    paths:
+      - 'ai/train.mjs'
+      - 'ai/autotune.mjs'
+      - '.github/workflows/weight-training.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chain-reaction-weight-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: setup/rule-audit-and-ai
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run tests
+        run: npm test
+      - name: Train and independently validate weights
+        run: node ai/train.mjs
+      - name: Upload training report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-weight-training-report
+          path: artifacts/training-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit adopted weights
+        run: |
+          if ! git diff --quiet -- ai/weights.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add ai/weights.json
+            git commit -m "Adopt independently validated AI weights"
+            git push origin HEAD:setup/rule-audit-and-ai
+          else
+            echo "No candidate passed the independent validation gate; weights unchanged."
+          fi
