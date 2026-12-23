@@ -43,8 +43,10 @@ test('爆弾魔の初回拡張は上下左右2マスで、斜めは含まない'
   const board=Array.from({length:36},()=>({v:0,o:-1}));
   board[14]={v:4,o:0};
   resolveBoard(board,6,14,0,true);
-  for(const i of [2,8,13,15,20,26]) assert.equal(board[i].v,1);
-  for(const i of [7,9,19,21]) assert.equal(board[i].v,0);
+  // All eight orthogonal cells at distance one or two must receive exactly one increment.
+  for(const i of [2,8,12,13,15,16,20,26]) assert.equal(board[i].v,1,`expected expanded cell ${i}`);
+  // Diagonal cells are outside the bomb's cross-shaped range.
+  for(const i of [7,9,19,21]) assert.equal(board[i].v,0,`diagonal cell ${i} must remain untouched`);
 });
 
 test('3人戦で敗退済みプレイヤーの手番を飛ばす', () => {
