@@ -157,7 +157,7 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
   for(const seed of seeds)for(const swap of [false,true]){
-    const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap});
+    const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:2,nodeLimit:1800}});
     score+=swap?r.scoreB:r.scoreA;games++;plies+=r.plies;decisive+=Number(!r.draw);
   }
   return {winScore:score/games,games,averagePlies:plies/games,decisive};
@@ -225,7 +225,7 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     const confirm=paired(x=>runMatch({...x,jobs}),proposal,champion,confirmSeeds);
     const adopted=confirm.winScore>=.515;
     if(adopted){champion=proposal;accepted++}
-    history.push({round:r+1,adopted,confirmationScore:confirm.winScore,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
+    history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
   }
   return {weights:champion,accepted,attempted:rounds,history,jobs};
 }
