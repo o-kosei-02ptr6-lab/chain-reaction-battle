@@ -1,5 +1,4 @@
 /* Two-player prototype tuner. All state transitions delegate to the shared rule engine. */
-import fs from 'node:fs';
 import {
   createGame, livingPlayers, isBombSplit, resolveBoard, sniperPower,
   playMove, legalShotTargets, playSniperShot, retainSniperShot
@@ -217,9 +216,4 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     history.push({round:r+1,adopted,confirmationScore:confirm.winScore,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
   }
   return {weights:champion,accepted,attempted:rounds,history,jobs};
-}
-if(import.meta.url===`file://${process.argv[1]}`){
-  const started=Date.now(),result=tune({rounds:4,seedsPerRound:3,jobs:['none','none']});
-  fs.writeFileSync('/mnt/data/chain_ai_tuned_weights.json',JSON.stringify(result,null,2));
-  console.log(JSON.stringify({accepted:result.accepted,attempted:result.attempted,history:result.history.map(h=>({round:h.round,adopted:h.adopted,confirmationScore:h.confirmationScore,games:h.games,averagePlies:h.averagePlies})),weights:result.weights,elapsedMs:Date.now()-started},null,2));
 }
