@@ -28,7 +28,7 @@ try{
   const binary=atob(encoded);
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const html=await new Response(stream).text();
+  let html=await new Response(stream).text();
   if(!html.includes('連鎖分裂バトル')||!html.includes('../ai/autotune.mjs')) throw new Error('ゲーム本体の内容を確認できませんでした。');
   html=html.replace(/<head>/i,'<head><base href="./web/">');
   document.open();document.write(html);document.close();
