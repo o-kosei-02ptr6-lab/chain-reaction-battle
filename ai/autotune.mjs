@@ -79,11 +79,11 @@ function positionScore(s,root,w){
   if(terminal!==null)return terminal;
   return evalScore(s,root,w)-evalScore(s,1-root,w);
 }
-function orderedMoves(s,p,w,budget=null){
+function orderedMoves(s,p,w){
   const out=[];
+  // Generate and score every legal move before applying the search budget.
+  // A node limit must never silently exclude moves based on board index.
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
-    if(budget && budget.nodes>=budget.limit) break;
-    if(budget) budget.nodes++;
     const next=move(s,i,p,w).state;
     out.push({i,next,order:positionScore(next,p,w)});
   }
@@ -92,19 +92,24 @@ function orderedMoves(s,p,w,budget=null){
 }
 function search(s,root,w,depth,alpha,beta,budget,ply=0){
   const terminal=terminalScore(s,root,ply);
-  if(terminal!==null)return terminal;
-  if(depth===0||budget.nodes>=budget.limit)return positionScore(s,root,w);
-  const p=s.turn, moves=orderedMoves(s,p,w,budget);
-  if(!moves.length)return positionScore(s,root,w);
+  if(terminal!==null)return {value:terminal,complete:true};
+  if(depth===0)return {value:positionScore(s,root,w),complete:true};
+  if(budget.nodes>=budget.limit)return {value:positionScore(s,root,w),complete:false};
+  budget.nodes++;
+  const p=s.turn, moves=orderedMoves(s,p,w);
+  if(!moves.length)return {value:positionScore(s,root,w),complete:true};
   const maximizing=p===root;
   let best=maximizing?-Infinity:Infinity;
   for(const candidate of moves){
-    const value=search(candidate.next,root,w,depth-1,alpha,beta,budget,ply+1);
+    if(budget.nodes>=budget.limit)return {value:best,complete:false};
+    const result=search(candidate.next,root,w,depth-1,alpha,beta,budget,ply+1);
+    if(!result.complete)return {value:best,complete:false};
+    const value=result.value;
     if(maximizing){best=Math.max(best,value);alpha=Math.max(alpha,best)}
     else{best=Math.min(best,value);beta=Math.min(beta,best)}
-    if(beta<=alpha||budget.nodes>=budget.limit)break;
+    if(beta<=alpha)break;
   }
-  return best;
+  return {value:best,complete:true};
 }
 export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   const state=normalizeState(s,p);
@@ -118,25 +123,37 @@ export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   }
   return best;
 }
-export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}={}){
+export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null}={}){
   const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit)};
-  const moves=orderedMoves(s,p,w,budget);
-  let best=-1,bestScore=-Infinity,alpha=-Infinity;
-  for(const candidate of moves){
-    const value=search(candidate.next,p,w,depth-1,alpha,Infinity,budget,1);
-    if(value>bestScore||(value===bestScore&&candidate.i<best)){
-      bestScore=value;best=candidate.i;
+  const moves=orderedMoves(s,p,w);
+  let best=moves[0]?.i,bestScore=moves[0]?.order??-Infinity;
+  let completedDepth=0,completedScore=bestScore;
+  // Iterative deepening: only publish a move from a fully completed depth.
+  // Promising moves are searched first, improving alpha-beta pruning.
+  for(let currentDepth=1;currentDepth<=Math.max(1,depth);currentDepth++){
+    let iterationBest=best,iterationScore=-Infinity,alpha=-Infinity,complete=true;
+    for(const candidate of moves){
+      if(budget.nodes>=budget.limit){complete=false;break}
+      const result=search(candidate.next,p,w,currentDepth-1,alpha,Infinity,budget,1);
+      if(!result.complete){complete=false;break}
+      if(result.value>iterationScore||(result.value===iterationScore&&candidate.i<iterationBest)){
+        iterationScore=result.value;iterationBest=candidate.i;
+      }
+      alpha=Math.max(alpha,iterationScore);
     }
-    alpha=Math.max(alpha,bestScore);
+    if(!complete)break;
+    best=iterationBest;completedScore=iterationScore;completedDepth=currentDepth;
   }
   if(stats){
     stats.nodes=budget.nodes;
     stats.candidates=moves.length;
     stats.elapsedMs=performance.now()-started;
-    stats.depth=depth;
+    stats.depth=completedDepth;
+    stats.requestedDepth=depth;
     stats.nodeLimit=nodeLimit;
+    stats.score=completedScore;
   }
-  return best<0?undefined:best;
+  return best;
 }
 
 function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={}){
