@@ -106,6 +106,18 @@ function search(s,root,w,depth,alpha,beta,budget,ply=0){
   }
   return best;
 }
+export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
+  const state=normalizeState(s,p);
+  if(!state.pendingShot) return undefined;
+  const targets=legalShotTargets(state,p);
+  let best=undefined,bestValue=-Infinity;
+  for(const target of targets){
+    const candidate=playSniperShot(state,target);
+    const value=evalScore(candidate,p,w)-evalScore(candidate,1-p,w);
+    if(value>bestValue){bestValue=value;best=target}
+  }
+  return best;
+}
 export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=2,nodeLimit=1800,stats=null}={}){
   const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit)};
   const moves=orderedMoves(s,p,w,budget);
