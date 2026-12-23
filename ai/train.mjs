@@ -10,7 +10,7 @@ const started=Date.now();
 // Keep tuning deterministic, but use a fresh, recorded holdout for every run.
 // This prevents repeated training runs from gradually overfitting one public seed list.
 const tuned=tune({
-  rounds:6,
+  rounds:18,
   seedsPerRound:8,
   seed:20261223,
   initialWeights:baseline,
@@ -25,9 +25,10 @@ while(seedSet.size<validationGamesPerSeat){
 const validationSeeds=[...seedSet];
 let score=0,wins=0,losses=0,draws=0;
 let firstScore=0,secondScore=0;
-const outcomes=[];
+const outcomes=[],pairedScores=[];
 for(const seed of validationSeeds){
   // Each seed is a paired comparison: both agents play once as first and once as second.
+  const seedScores=[];
   for(const swap of [false,true]){
     const r=runMatch({
       weightsA:swap?baseline:tuned.weights,
@@ -41,13 +42,15 @@ for(const seed of validationSeeds){
     score+=candidateScore;
     if(swap)secondScore+=candidateScore;else firstScore+=candidateScore;
     outcomes.push(candidateScore);
+    seedScores.push(candidateScore);
     if(candidateScore===1)wins++;else if(candidateScore===0)losses++;else draws++;
   }
+  pairedScores.push((seedScores[0]+seedScores[1])/2);
 }
 const validationGames=outcomes.length;
 const validationScore=score/validationGames;
-const variance=outcomes.reduce((sum,x)=>sum+(x-validationScore)**2,0)/(validationGames-1);
-const standardError=Math.sqrt(variance/validationGames);
+const pairedVariance=pairedScores.reduce((sum,x)=>sum+(x-validationScore)**2,0)/(pairedScores.length-1);
+const standardError=Math.sqrt(pairedVariance/pairedScores.length);
 const confidence95={
   lower:Math.max(0,validationScore-1.96*standardError),
   upper:Math.min(1,validationScore+1.96*standardError)
@@ -67,12 +70,12 @@ const finalWeights=adopted?tuned.weights:baseline;
 const report={
   generatedAt:new Date().toISOString(),
   configuration:{
-    rounds:6,seedsPerRound:8,
+    rounds:18,seedsPerRound:8,
     trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),
     validationGames,validationSeeds:validationSeeds.length,
     validationSeedsList:validationSeeds,
     maxPly:180,nodeLimit:1800,seatSwapped:true,
-    validationMethod:'fresh paired seeds; candidate and baseline swap seats; score 1/0.5/0'
+    validationMethod:'fresh paired seeds; candidate and baseline swap seats; 95% CI calculated from per-seed paired mean scores; score 1/0.5/0',pairedConfidenceIntervals:true
   },
   previousWeights:baseline,
   proposedWeights:tuned.weights,
