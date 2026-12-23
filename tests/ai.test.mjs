@@ -150,3 +150,13 @@ test('探索深度の比較は同じ初期局面で先後を入れ替えて実�
     assert.ok(Math.abs(result.seatScores.candidate[side]+result.seatScores.baseline[side]-1)<1e-9);
   }
 });
+
+test('スナイパーAIは合法な追加攻撃先を返し、保留状態を保持して評価する', async () => {
+  const board=emptyBoard();
+  board[14]={v:1,o:0};
+  board[15]={v:2,o:1};
+  const state={n:6,players:2,board,jobs:['sniper','none'],ammo:[1,0],turn:0,ply:8,
+    centres:[],pendingShot:{player:0,power:1}};
+  const target=(await import('../ai/autotune.mjs')).chooseShot(state,0);
+  assert.equal(target,15);
+});
