@@ -30,10 +30,16 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - name: Prepare Pages site
+        run: |
+          mkdir -p _site/ai
+          cp -R web/. _site/
+          cp -R ai/. _site/ai/
+
       - name: Upload web directory
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./web
+          path: ./_site
 
       - name: Deploy
         id: deployment
