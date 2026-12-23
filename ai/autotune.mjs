@@ -174,7 +174,7 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
   for(const seed of seeds)for(const swap of [false,true]){
-    const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:2,nodeLimit:1800}});
+    const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
     score+=swap?r.scoreB:r.scoreA;games++;plies+=r.plies;decisive+=Number(!r.draw);
   }
   return {winScore:score/games,games,averagePlies:plies/games,decisive};
