@@ -3,38 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111820">
-<title>連鎖分裂バトル v10</title>
-<style>
-body{margin:0;padding:24px;background:#111820;color:#f3f6fa;font-family:system-ui,sans-serif}
-main{max-width:640px;margin:10vh auto;text-align:center}
-p{line-height:1.7;color:#c7d2dc}
-#status{padding:14px;border:1px solid #526273;border-radius:10px}
-</style>
+<meta http-equiv="refresh" content="0;url=./web/">
+<title>連鎖分裂バトル</title>
 </head>
 <body>
-<main>
-<h1>連鎖分裂バトル v10</h1>
-<p id="status">ゲーム画面を読み込んでいます…</p>
-<noscript>このゲームを起動するにはJavaScriptを有効にしてください。</noscript>
-</main>
-<script type="module">
-const status=document.getElementById('status');
-try{
-  if(!('DecompressionStream' in globalThis)) throw new Error('このブラウザは圧縮ファイルの展開に対応していません。iOSを最新に更新してSafariで開いてください。');
-  const response=await fetch('./v10.html.gz.b64',{cache:'no-store'});
-  if(!response.ok) throw new Error('ゲーム本体を取得できませんでした（HTTP '+response.status+'）。');
-  const encoded=(await response.text()).trim();
-  const binary=atob(encoded);
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  let html=await new Response(stream).text();
-  if(!html.includes('連鎖分裂バトル')||!html.includes('../ai/autotune.mjs')) throw new Error('ゲーム本体の内容を確認できませんでした。');
-  html=html.replace(/<head>/i,'<head><base href="./web/">');
-  document.open();document.write(html);document.close();
-}catch(error){
-  status.textContent='起動できませんでした：'+(error?.message??String(error));
-}
-</script>
+<p>ゲーム画面へ移動しています。<a href="./web/">こちらをタップ</a>してください。</p>
+<script>location.replace('./web/');</script>
 </body>
 </html>
