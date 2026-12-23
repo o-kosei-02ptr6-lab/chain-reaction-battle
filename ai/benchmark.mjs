@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import { benchmarkSearch } from './autotune.mjs';
 
 const result=benchmarkSearch({
-  seeds:Array.from({length:50},(_,i)=>11+i*37),
-  maxPly:120,
+  seeds:Array.from({length:100},(_,i)=>11+i*37),
+  maxPly:180,
   nodeLimit:1800,
   jobs:['none','none']
 });
 const report={generatedAt:new Date().toISOString(),configuration:{
-  players:2,seeds:50,games:result.games,maxPly:120,nodeLimit:1800,
+  players:2,seeds:100,games:result.games,maxPly:120,nodeLimit:1800,
   baseline:'depth 1 (one-ply)',candidate:'depth 2 (two-ply)',
   seatSwapped:true
 },...result};
