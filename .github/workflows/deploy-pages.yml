@@ -1,5 +1,7 @@
 name: Deploy game to GitHub Pages
 
+# Retry deployment after Pages environment branch policy update
+
 on:
   push:
     branches:
