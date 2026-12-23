@@ -31,7 +31,7 @@ jobs:
           node-version: 20
       - name: Run tests
         run: npm test
-      - name: Train and independently validate weights
+      - name: Train and independently validate weights # Manual continuation requested 2026-12-23
         run: node ai/train.mjs
       - name: Upload training report
         uses: actions/upload-artifact@v4
