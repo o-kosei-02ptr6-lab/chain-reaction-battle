@@ -28,7 +28,7 @@ jobs:
       - name: Syntax check
         run: npm run check
       - name: Browser module syntax check
-        run: node --input-type=module --check < <(sed -n '/<script type="module">/,/<\\/script>/p' web/index.html | sed '1d;$d')
+        run: node --input-type=module --check < <(sed -n '/<script type="module">/,/script>/p' web/index.html | sed '1d;$d')
       - name: Run rule and AI tests
         run: npm test
       - name: Run paired search benchmark
