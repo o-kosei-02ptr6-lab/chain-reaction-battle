@@ -71,6 +71,7 @@ const report={
   generatedAt:new Date().toISOString(),
   configuration:{
     rounds:18,seedsPerRound:8,
+    trainingMaxPly:180,trainingNodeLimit:1800,
     trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),
     validationGames,validationSeeds:validationSeeds.length,
     validationSeedsList:validationSeeds,
