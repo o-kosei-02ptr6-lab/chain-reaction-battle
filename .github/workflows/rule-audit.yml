@@ -29,6 +29,10 @@ jobs:
         run: npm run check
       - name: Browser module syntax check
         run: node --input-type=module --check < <(sed -n '/<script type="module">/,/script>/p' web/index.html | sed '1d;$d')
+      - name: Restore and syntax-check original v10 module
+        run: |
+          node --input-type=module -e "import{readFileSync,writeFileSync}from'node:fs';import{gunzipSync}from'node:zlib';const b=readFileSync('web/v10.html.gz.b64','utf8').trim();const html=gunzipSync(Buffer.from(b,'base64')).toString('utf8');const m=html.match(/<script type=\"module\">([\\s\\S]*?)<\\/script>/);if(!m)throw Error('v10 module script missing');writeFileSync('/tmp/v10-module.mjs',m[1]);"
+          node --check /tmp/v10-module.mjs
       - name: Run rule and AI tests
         run: npm test
       - name: Run paired search benchmark
