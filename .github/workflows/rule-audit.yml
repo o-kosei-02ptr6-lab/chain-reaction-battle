@@ -6,6 +6,8 @@ on:
     branches: [setup/rule-audit-and-ai]
     paths:
       - 'web/**'
+      - 'ai/**'
+      - 'tests/**'
       - '.github/workflows/rule-audit.yml'
   pull_request:
     branches: [main]
