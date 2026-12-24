@@ -39,7 +39,7 @@ jobs:
       - name: Run paired alpha-beta vs MCTS pilot
         run: |
           mkdir -p artifacts
-          npm run compare:mcts > artifacts/agent-comparison.json
+          node ai/compare.mjs > artifacts/agent-comparison.json
       - name: Upload comparison report
         uses: actions/upload-artifact@v4
         with:
