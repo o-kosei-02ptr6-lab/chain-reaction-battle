@@ -41,6 +41,8 @@ jobs:
         run: node ai/benchmark.mjs
       - name: Run paired quiescence ablation
         run: node ai/quiescence-ablation.mjs
+      - name: Run paired quiescence depth benchmark
+        run: node ai/quiescence-depth-benchmark.mjs
       - name: Upload benchmark report
         uses: actions/upload-artifact@v4
         with:
@@ -48,5 +50,6 @@ jobs:
           path: |
             artifacts/search-benchmark.json
             artifacts/quiescence-ablation.json
+            artifacts/quiescence-depth-benchmark.json
           if-no-files-found: error
           retention-days: 14
