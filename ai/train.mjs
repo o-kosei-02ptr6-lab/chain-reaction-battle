@@ -7,12 +7,13 @@ const previous=JSON.parse(fs.readFileSync(path,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
 
-// Search-depth-4 iterative-deepening trial; use a fresh, recorded holdout for every run.
-// This prevents repeated training runs from gradually overfitting one public seed list.
+// Search-depth-4 iterative-deepening trial. Randomize training seeds as well as holdout seeds,
+// so repeated runs do not keep optimizing against the same small set of positions.
+const trainingSeed=randomBytes(4).readUInt32LE(0)||1;
 const tuned=tune({
   rounds:18,
   seedsPerRound:8,
-  seed:20261223,
+  seed:trainingSeed,
   initialWeights:baseline,
   jobs:['none','none']
 });
@@ -24,7 +25,7 @@ while(seedSet.size<validationGamesPerSeat){
 }
 const validationSeeds=[...seedSet];
 let score=0,wins=0,losses=0,draws=0;
-let firstScore=0,secondScore=0;
+let firstScore=0,secondScore=0,totalPlies=0,decisive=0;
 const outcomes=[],pairedScores=[];
 for(const seed of validationSeeds){
   // Each seed is a paired comparison: both agents play once as first and once as second.
@@ -40,6 +41,8 @@ for(const seed of validationSeeds){
     });
     const candidateScore=swap?r.scoreB:r.scoreA;
     score+=candidateScore;
+    totalPlies+=r.plies;
+    decisive+=Number(!r.draw);
     if(swap)secondScore+=candidateScore;else firstScore+=candidateScore;
     outcomes.push(candidateScore);
     seedScores.push(candidateScore);
@@ -59,6 +62,11 @@ const seatScores={
   first:firstScore/validationSeeds.length,
   second:secondScore/validationSeeds.length
 };
+// Complementary seat scores expose first-player advantage in the baseline itself.
+const baselineSeatScores={
+  first:1-seatScores.second,
+  second:1-seatScores.first
+};
 // Require both a meaningful point estimate and evidence that the result is above parity.
 // Also reject candidates that only win from one seat.
 const adopted=tuned.accepted>0 &&
@@ -70,7 +78,7 @@ const finalWeights=adopted?tuned.weights:baseline;
 const report={
   generatedAt:new Date().toISOString(),
   configuration:{
-    rounds:18,seedsPerRound:8,
+    rounds:18,seedsPerRound:8,trainingSeed,
     trainingMaxPly:180,trainingNodeLimit:1800,
     trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),
     validationGames,validationSeeds:validationSeeds.length,
@@ -84,7 +92,8 @@ const report={
   attemptedRounds:tuned.attempted,
   validation:{
     games:validationGames,score:validationScore,wins,losses,draws,
-    seatScores,standardError,confidence95,
+    seatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,
+    decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,
     adoptionThreshold:0.55,requiredLowerBound:0.50
   },
   adopted,finalWeights,history:tuned.history,
@@ -100,7 +109,7 @@ if(adopted){
     history:[...(previous.history??[]),...tuned.history].slice(-100),
     lastTraining:{
       generatedAt:report.generatedAt,validationScore,validationGames,
-      confidence95,seatScores
+      confidence95,seatScores,baselineSeatScores
     }
   };
   fs.writeFileSync(path,JSON.stringify(updated,null,2)+'\\n');
