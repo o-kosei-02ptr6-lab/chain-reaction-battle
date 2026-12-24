@@ -182,4 +182,15 @@ test('αβ探索は置換表とカットオフ統計を返す', async () => {
   assert.ok(s.board[selected]?.o===s.turn);
   assert.ok(Number.isInteger(stats.transpositionHits));
   assert.ok(Number.isInteger(stats.cutoffs));
+  assert.ok(Number.isInteger(stats.quiescenceNodes));
+});
+
+test('MCTSは同じseedと局面で再現可能な合法手を返す', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const { chooseMcts } = await import('../ai/mcts.mjs');
+  const s=createGame({players:2,seed:991});
+  const a=chooseMcts(s,s.turn,{iterations:40,rolloutPlies:10,seed:123});
+  const b=chooseMcts(s,s.turn,{iterations:40,rolloutPlies:10,seed:123});
+  assert.equal(a,b);
+  assert.ok(s.board[a]?.o===s.turn);
 });
