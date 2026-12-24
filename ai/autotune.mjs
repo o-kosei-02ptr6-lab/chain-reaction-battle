@@ -95,7 +95,7 @@ function orderedMoves(s,p,w,budget=null){
   });
   return out;
 }
-function quiescence(s,root,w,alpha,beta,budget,ply=0,qDepth=2){
+function quiescence(s,root,w,alpha,beta,budget,ply=0,qDepth=budget.quiescenceDepth){
   const terminal=terminalScore(s,root,ply);
   if(terminal!==null)return {value:terminal,complete:true};
   const standPat=positionScore(s,root,w);
@@ -132,7 +132,7 @@ function quiescence(s,root,w,alpha,beta,budget,ply=0,qDepth=2){
 function search(s,root,w,depth,alpha,beta,budget,ply=0){
   const terminal=terminalScore(s,root,ply);
   if(terminal!==null)return {value:terminal,complete:true};
-  if(depth===0)return budget.quiescenceEnabled?quiescence(s,root,w,alpha,beta,budget,ply,2):{value:positionScore(s,root,w),complete:true};
+  if(depth===0)return budget.quiescenceEnabled?quiescence(s,root,w,alpha,beta,budget,ply,budget.quiescenceDepth):{value:positionScore(s,root,w),complete:true};
   if(budget.nodes>=budget.limit)return {value:positionScore(s,root,w),complete:false};
   const key=ply+'|'+s.turn+'|'+s.board.map(c=>c.o+','+c.v).join(';')+'|'+s.ammo.join(',')+'|'+s.jobs.join(',');
   const alphaOriginal=alpha,betaOriginal=beta,cached=budget.tt.get(key);
@@ -180,8 +180,8 @@ export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   }
   return best;
 }
-export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,quiescenceEnabled=true}={}){
-  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0,quiescenceNodes:0,quiescenceEnabled};
+export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,quiescenceEnabled=true,quiescenceDepth=2}={}){
+  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0,quiescenceNodes:0,quiescenceEnabled,quiescenceDepth:Math.max(0,Math.min(5,quiescenceDepth|0))};
   const moves=orderedMoves(s,p,w,budget);
   let best=moves[0]?.i,bestScore=moves[0]?.order??-Infinity;
   let completedDepth=0,completedScore=bestScore;
@@ -211,6 +211,7 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
     stats.transpositionHits=budget.transpositionHits;
     stats.cutoffs=budget.cutoffs;
     stats.quiescenceNodes=budget.quiescenceNodes;
+    stats.quiescenceDepth=budget.quiescenceDepth;
     stats.score=completedScore;
   }
   return best;
