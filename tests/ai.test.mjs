@@ -194,3 +194,13 @@ test('MCTSは同じseedと局面で再現可能な合法手を返す', async () 
   assert.equal(a,b);
   assert.ok(s.board[a]?.o===s.turn);
 });
+
+
+test('静止探索は有効・無効を切り替えられ、無効時は追加ノードを使わない', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261224});
+  const stats={};
+  const selected=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:2,nodeLimit:250,quiescenceEnabled:false,stats});
+  assert.ok(s.board[selected]?.o===s.turn);
+  assert.equal(stats.quiescenceNodes,0);
+});
