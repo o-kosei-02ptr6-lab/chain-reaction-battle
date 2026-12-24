@@ -79,6 +79,6 @@ export function compareAgents({
 }
 
 if (process.argv[1]?.endsWith('compare.mjs')) {
-  const report=compareAgents();
-  process.stdout.write(JSON.stringify(report,null,2)+'\\n');
+  const report=compareAgents({seeds:[13,29,43,71],iterations:64,rolloutPlies:24,maxPly:120});
+  process.stdout.write(JSON.stringify(report,null,2));
 }
