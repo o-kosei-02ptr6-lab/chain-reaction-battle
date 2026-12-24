@@ -43,6 +43,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: search-benchmark-report
-          path: |\n            artifacts/search-benchmark.json\n            artifacts/quiescence-ablation.json
+          path: |
+            artifacts/search-benchmark.json
+            artifacts/quiescence-ablation.json
           if-no-files-found: error
           retention-days: 14
