@@ -3,7 +3,7 @@ import { runMatch, DEFAULT_WEIGHTS } from './autotune.mjs';
 
 const seeds=Array.from({length:40},(_,i)=>211+i*71);
 const configs={depth2:{quiescenceDepth:2},depth3:{quiescenceDepth:3}};
-const rows=Object.fromEntries(Object.keys(configs).map(k=>[k,{games:0,score:0,wins:0,losses:0,draws:0,moves:0,nodes:0,qNodes:0,elapsedMs:0,depthTotal:0}]));
+const rows=Object.fromEntries(Object.keys(configs).map(k=>[k,{games:0,score:0,wins:0,losses:0,draws:0,moves:0,nodes:0,qNodes:0,elapsedMs:0}]));
 const pairs=[];
 for(const seed of seeds){
   for(const swap of [false,true]){
@@ -22,7 +22,7 @@ for(const seed of seeds){
   }
 }
 const summary={};
-for(const [name,x] of Object.entries(rows))summary[name]={...x,score:x.score/x.games,averageMsPerMove:x.moves?x.elapsedMs/x.moves:0,averageNodesPerMove:x.moves?x.nodes/x.moves:0,averageQuiescenceNodesPerMove:x.moves?x.qNodes/x.moves:0,averageCompletedDepth:x.moves?x.depthTotal/x.moves:0};
+for(const [name,x] of Object.entries(rows))summary[name]={...x,score:x.score/x.games,averageMsPerMove:x.moves?x.elapsedMs/x.moves:0,averageNodesPerMove:x.moves?x.nodes/x.moves:0,averageQuiescenceNodesPerMove:x.moves?x.qNodes/x.moves:0};
 const report={generatedAt:new Date().toISOString(),configuration:{pairedSeeds:seeds.length,gamesPerAgent:seeds.length*2,searchDepth:3,nodeLimit:1800,maxPly:120,seatSwapped:true,comparison:'quiescence depth 2 vs 3'},summary,pairs};
 fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/quiescence-depth-benchmark.json',JSON.stringify(report,null,2));
 console.log(JSON.stringify({configuration:report.configuration,summary},null,2));
