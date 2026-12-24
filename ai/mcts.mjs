@@ -29,26 +29,46 @@ function resolveShot(s,p) {
 function quickScore(s,p) {
   if(s.gameOver)return s.winner===p?1e6:s.winner===null?0:-1e6;
   let score=0;
-  for(const c of s.board)if(c.o>=0)score+=(c.o===p?1:-1)*(1+c.v*.22);
+  for(const c of s.board)if(c.o>=0){
+    const sign=c.o===p?1:-1;
+    score+=sign*(1+c.v*.22+(c.v===3?.45:c.v===2?.16:0));
+  }
   return score;
 }
 function apply(s,index,p) {
   const result=playMove(s,index);
   return resolveShot(result.state,p);
 }
+function orderedMoves(s,p,root){
+  const base=quickScore(s,root);
+  return legalMoves(s,p).map(i=>{
+    const next=apply(s,i,p);
+    const score=quickScore(next,root)-base;
+    return {i,score};
+  }).sort((a,b)=>p===root?b.score-a.score:a.score-b.score);
+}
 function rollout(s,root,random,maxPlies) {
   let state=s;
   for(let k=0;k<maxPlies&&!state.gameOver;k++){
     const p=state.turn,moves=legalMoves(state,p);
     if(!moves.length)break;
-    // Mild tactical bias, while retaining stochastic exploration.
-    let selected=moves[Math.floor(random()*moves.length)],best=-Infinity;
-    for(const i of moves){
-      const cell=state.board[i];
-      const tactical=(cell.v===3?2.2:cell.v===2?.8:0)+random()*.9;
-      if(tactical>best){best=tactical;selected=i;}
+    // Evaluate actual successor positions, not merely the selected cell's charge.
+    const candidates=moves.map(i=>{
+      const next=apply(state,i,p);
+      return {next,score:quickScore(next,p)};
+    });
+    let selected;
+    if(random()<.18){
+      selected=candidates[Math.floor(random()*candidates.length)].next;
+    }else{
+      const best=Math.max(...candidates.map(x=>x.score));
+      const weights=candidates.map(x=>Math.exp(Math.max(-18,Math.min(0,(x.score-best)*.7))));
+      const total=weights.reduce((a,b)=>a+b,0);
+      let pick=random()*total,index=0;
+      while(index<weights.length-1&&pick>weights[index]){pick-=weights[index];index++;}
+      selected=candidates[index].next;
     }
-    state=apply(state,selected,p);
+    state=selected;
   }
   const alive=livingPlayers(state);
   if(state.gameOver)return state.winner===root?1:state.winner===null?.5:0;
@@ -62,7 +82,7 @@ export function chooseMcts(state,player=state.turn,{
   if(state.gameOver||state.pendingShot) return undefined;
   const started=performance.now(),random=rngFor(seed),moves=legalMoves(state,player);
   if(!moves.length)return undefined;
-  const root={state:clone(state),player:player,visits:0,value:0,children:[],untried:[...moves]};
+  const root={state:clone(state),player:player,visits:0,value:0,children:[],untried:orderedMoves(state,player,player).map(x=>x.i)};
   const budget=Math.max(moves.length,Math.floor(iterations));
   for(let n=0;n<budget;n++){
     let node=root;
@@ -70,8 +90,8 @@ export function chooseMcts(state,player=state.turn,{
     while(!node.untried.length&&node.children.length&&!node.state.gameOver){
       node=node.children.reduce((a,b)=>{
         const sign=node.player===player?1:-1;
-        const ua=sign*b.value/(b.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(b.visits||1));
-        const ub=sign*a.value/(a.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(a.visits||1));
+        const ua=sign*b.value/(b.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(b.visits||1))+sign*.35*(b.prior??0)/(1+b.visits);
+        const ub=sign*a.value/(a.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(a.visits||1))+sign*.35*(a.prior??0)/(1+a.visits);
         return ua>ub?b:a;
       });
     }
@@ -79,8 +99,9 @@ export function chooseMcts(state,player=state.turn,{
     if(node.untried.length&&!node.state.gameOver){
       const at=Math.floor(random()*node.untried.length),moveIndex=node.untried.splice(at,1)[0];
       const next=apply(node.state,moveIndex,node.player);
-      const child={state:next,player:next.turn,move:moveIndex,visits:0,value:0,children:[],
-        untried:next.gameOver?[]:legalMoves(next,next.turn),parent:node};
+      const child={state:next,player:next.turn,move:moveIndex,visits:0,value:0,
+        prior:Math.tanh((quickScore(next,player)-quickScore(node.state,player))/4),children:[],
+        untried:next.gameOver?[]:orderedMoves(next,next.turn,player).map(x=>x.i),parent:node};
       node.children.push(child);node=child;
     }
     const result=rollout(node.state,player,random,rolloutPlies);
