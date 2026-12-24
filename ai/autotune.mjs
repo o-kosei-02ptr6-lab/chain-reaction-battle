@@ -216,20 +216,25 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
   return best;
 }
 
-function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={}){
+function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={},recordMoves=false){
   let s=createGame({players:2,seed,jobs});
   const metrics=[{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0},{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0}];
+  const moveLog=recordMoves?[]:null;
+  const encodeBoard=board=>board.map(c=>c.o<0?0:(c.o*4+c.v+1));
   while(s.ply<maxPly&&!s.gameOver){
     const p=s.turn,options=p===0?searchOptionsA:searchOptionsB,stats={};
+    const before=recordMoves?encodeBoard(s.board):null;
     const i=choose(s,p,p===0?wA:wB,{...options,stats});
     if(i===undefined)break;
     metrics[p].moves++;metrics[p].nodes+=stats.nodes??0;
     metrics[p].elapsedMs+=stats.elapsedMs??0;metrics[p].candidates+=stats.candidates??0;metrics[p].quiescenceNodes+=stats.quiescenceNodes??0;
-    s=move(s,i,p,p===0?wA:wB).state;
+    const transition=move(s,i,p,p===0?wA:wB);
+    s=transition.state;
+    if(moveLog)moveLog.push({ply:s.ply,player:p,cell:i,before,after:encodeBoard(s.board),splitWaves:transition.res?.waves??0,explodedCells:transition.res?.total??0,search:{depth:stats.depth??0,nodes:stats.nodes??0,quiescenceNodes:stats.quiescenceNodes??0,elapsedMs:Math.round((stats.elapsedMs??0)*100)/100}});
   }
   const a=alive(s);
   const scoreA=s.gameOver?(s.winner===0?1:s.winner===null?.5:0):.5;
-  return {scoreA,scoreB:1-scoreA,plies:s.ply,draw:!s.gameOver||s.draw||a.length!==1,metrics};
+  return {scoreA,scoreB:1-scoreA,plies:s.ply,draw:!s.gameOver||s.draw||a.length!==1,metrics,...(moveLog?{moves:moveLog}: {})};
 }
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
@@ -239,8 +244,8 @@ function paired(runMatch,candidate,baseline,seeds){
   }
   return {winScore:score/games,games,averagePlies:plies/games,decisive};
 }
-export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none'],maxPly=240,searchOptions={},searchOptionsA=searchOptions,searchOptionsB=searchOptions}){
-  return play(seed,weightsA,weightsB,jobs,maxPly,searchOptionsA,searchOptionsB);
+export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none'],maxPly=240,searchOptions={},searchOptionsA=searchOptions,searchOptionsB=searchOptions,recordMoves=false}){
+  return play(seed,weightsA,weightsB,jobs,maxPly,searchOptionsA,searchOptionsB,recordMoves);
 }
 
 /* Paired, seat-swapped comparison of one-ply and bounded alpha-beta search. */
