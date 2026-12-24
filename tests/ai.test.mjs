@@ -215,3 +215,16 @@ test('静止探索の読みの深さを指定できる', async () => {
   assert.ok(stats.nodes<=500);
   assert.ok(stats.quiescenceNodes>=0);
 });
+
+
+test('置換表の最善手を探索順序に使う設定を切り替えられる', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261226});
+  const enabledStats={},disabledStats={};
+  const enabled=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:3,nodeLimit:900,transpositionMoveOrdering:true,stats:enabledStats});
+  const disabled=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:3,nodeLimit:900,transpositionMoveOrdering:false,stats:disabledStats});
+  assert.ok(s.board[enabled]?.o===s.turn);
+  assert.ok(s.board[disabled]?.o===s.turn);
+  assert.ok(Number.isInteger(enabledStats.transpositionMoveOrders));
+  assert.equal(disabledStats.transpositionMoveOrders,0);
+});

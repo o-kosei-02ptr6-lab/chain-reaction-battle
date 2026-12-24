@@ -79,7 +79,7 @@ function positionScore(s,root,w){
   if(terminal!==null)return terminal;
   return evalScore(s,root,w)-evalScore(s,1-root,w);
 }
-function orderedMoves(s,p,w,budget=null){
+function orderedMoves(s,p,w,budget=null,preferredMove=null){
   const out=[];
   // Generate and score every legal move before applying the search budget.
   // A node limit must never silently exclude moves based on board index.
@@ -91,7 +91,8 @@ function orderedMoves(s,p,w,budget=null){
     const ah=budget?.history.get(p+':'+a.i)??0,bh=budget?.history.get(p+':'+b.i)??0;
     const ak=budget?.killers.get(p+':'+(s.ply??0))===a.i?1:0;
     const bk=budget?.killers.get(p+':'+(s.ply??0))===b.i?1:0;
-    return (b.order-a.order)||(bk-ak)||(bh-ah)||(a.i-b.i);
+    const ap=a.i===preferredMove?1:0,bp=b.i===preferredMove?1:0;
+    return (bp-ap)||(b.order-a.order)||(bk-ak)||(bh-ah)||(a.i-b.i);
   });
   return out;
 }
@@ -144,7 +145,9 @@ function search(s,root,w,depth,alpha,beta,budget,ply=0){
     if(alpha>=beta)return {value:cached.value,complete:true};
   }
   budget.nodes++;
-  const p=s.turn,moves=orderedMoves(s,p,w,budget);
+  const p=s.turn,preferredMove=budget.transpositionMoveOrdering?cached?.bestMove:null;
+  const moves=orderedMoves(s,p,w,budget,preferredMove);
+  if(preferredMove!==null&&preferredMove!==undefined&&moves.some(candidate=>candidate.i===preferredMove))budget.transpositionMoveOrders++;
   if(!moves.length)return {value:positionScore(s,root,w),complete:true};
   const maximizing=p===root;
   let best=maximizing?-Infinity:Infinity,bestMove=null;
@@ -180,8 +183,8 @@ export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   }
   return best;
 }
-export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,quiescenceEnabled=true,quiescenceDepth=2}={}){
-  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0,quiescenceNodes:0,quiescenceEnabled,quiescenceDepth:Math.max(0,Math.min(5,quiescenceDepth|0))};
+export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,quiescenceEnabled=true,quiescenceDepth=2,transpositionMoveOrdering=true}={}){
+  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,transpositionMoveOrders:0,transpositionMoveOrdering,cutoffs:0,quiescenceNodes:0,quiescenceEnabled,quiescenceDepth:Math.max(0,Math.min(5,quiescenceDepth|0))};
   const moves=orderedMoves(s,p,w,budget);
   let best=moves[0]?.i,bestScore=moves[0]?.order??-Infinity;
   let completedDepth=0,completedScore=bestScore;
@@ -209,6 +212,7 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
     stats.requestedDepth=depth;
     stats.nodeLimit=nodeLimit;
     stats.transpositionHits=budget.transpositionHits;
+    stats.transpositionMoveOrders=budget.transpositionMoveOrders;
     stats.cutoffs=budget.cutoffs;
     stats.quiescenceNodes=budget.quiescenceNodes;
     stats.quiescenceDepth=budget.quiescenceDepth;
@@ -219,7 +223,7 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
 
 function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searchOptionsB={},recordMoves=false){
   let s=createGame({players:2,seed,jobs});
-  const metrics=[{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0},{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0}];
+  const metrics=[{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0,transpositionMoveOrders:0},{moves:0,nodes:0,elapsedMs:0,candidates:0,quiescenceNodes:0,transpositionMoveOrders:0}];
   const moveLog=recordMoves?[]:null;
   const encodeBoard=board=>board.map(c=>c.o<0?0:(c.o*4+c.v+1));
   while(s.ply<maxPly&&!s.gameOver){
@@ -228,7 +232,7 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
     const i=choose(s,p,p===0?wA:wB,{...options,stats});
     if(i===undefined)break;
     metrics[p].moves++;metrics[p].nodes+=stats.nodes??0;
-    metrics[p].elapsedMs+=stats.elapsedMs??0;metrics[p].candidates+=stats.candidates??0;metrics[p].quiescenceNodes+=stats.quiescenceNodes??0;
+    metrics[p].elapsedMs+=stats.elapsedMs??0;metrics[p].candidates+=stats.candidates??0;metrics[p].quiescenceNodes+=stats.quiescenceNodes??0;metrics[p].transpositionMoveOrders+=stats.transpositionMoveOrders??0;
     const transition=move(s,i,p,p===0?wA:wB);
     s=transition.state;
     if(moveLog)moveLog.push({ply:s.ply,player:p,cell:i,before,after:encodeBoard(s.board),splitWaves:transition.res?.waves??0,explodedCells:transition.res?.total??0,search:{depth:stats.depth??0,nodes:stats.nodes??0,quiescenceNodes:stats.quiescenceNodes??0,elapsedMs:Math.round((stats.elapsedMs??0)*100)/100}});
