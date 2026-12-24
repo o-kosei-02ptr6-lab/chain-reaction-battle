@@ -61,6 +61,10 @@ export function compareAgents({
     games.push(play(seed,true,options));
   }
   const alphaScore=games.reduce((sum,g)=>sum+g.alphaScore,0)/games.length;
+  const pairedScores=seeds.map(seed=>games.filter(g=>g.seed===seed).reduce((sum,g)=>sum+g.alphaScore,0)/2);
+  const pairedVariance=pairedScores.reduce((sum,x)=>sum+(x-alphaScore)**2,0)/Math.max(1,pairedScores.length-1);
+  const standardError=Math.sqrt(pairedVariance/Math.max(1,pairedScores.length));
+  const confidence95={lower:Math.max(0,alphaScore-1.96*standardError),upper:Math.min(1,alphaScore+1.96*standardError)};
   const summarize=key=>{
     const rows=games.flatMap(g=>[g.metrics[key]]);
     const moves=rows.reduce((n,x)=>n+x.moves,0);
@@ -69,7 +73,7 @@ export function compareAgents({
       nodes:rows.reduce((n,x)=>n+(x.nodes??0),0),
       iterations:rows.reduce((n,x)=>n+(x.iterations??0),0)};
   };
-  return {games:games.length,pairedSeeds:seeds.length,alphaScore,mctsScore:1-alphaScore,
+  return {games:games.length,pairedSeeds:seeds.length,alphaScore,mctsScore:1-alphaScore,pairedScores,standardError,confidence95,
     alphaWins:games.filter(g=>g.alphaScore===1).length,
     mctsWins:games.filter(g=>g.mctsScore===1).length,
     draws:games.filter(g=>g.draw).length,
@@ -79,6 +83,6 @@ export function compareAgents({
 }
 
 if (process.argv[1]?.endsWith('compare.mjs')) {
-  const report=compareAgents({seeds:[13,29,43,71],iterations:240,rolloutPlies:24,maxPly:120});
+  const report=compareAgents({seeds:[13,29,43,71,101,131,173,211,257,307,359,401,449,503,557,601,653,701,751,809],iterations:240,rolloutPlies:24,maxPly:120});
   process.stdout.write(JSON.stringify(report,null,2));
 }
