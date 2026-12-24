@@ -100,7 +100,7 @@ function search(s,root,w,depth,alpha,beta,budget,ply=0){
   if(terminal!==null)return {value:terminal,complete:true};
   if(depth===0)return {value:positionScore(s,root,w),complete:true};
   if(budget.nodes>=budget.limit)return {value:positionScore(s,root,w),complete:false};
-  const key=s.turn+'|'+s.board.map(c=>c.o+','+c.v).join(';')+'|'+s.ammo.join(',')+'|'+s.jobs.join(',');
+  const key=ply+'|'+s.turn+'|'+s.board.map(c=>c.o+','+c.v).join(';')+'|'+s.ammo.join(',')+'|'+s.jobs.join(',');
   const alphaOriginal=alpha,betaOriginal=beta,cached=budget.tt.get(key);
   if(cached&&cached.depth>=depth){
     budget.transpositionHits++;
