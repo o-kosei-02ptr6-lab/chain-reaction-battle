@@ -79,7 +79,7 @@ function positionScore(s,root,w){
   if(terminal!==null)return terminal;
   return evalScore(s,root,w)-evalScore(s,1-root,w);
 }
-function orderedMoves(s,p,w){
+function orderedMoves(s,p,w,budget=null){
   const out=[];
   // Generate and score every legal move before applying the search budget.
   // A node limit must never silently exclude moves based on board index.
@@ -87,7 +87,12 @@ function orderedMoves(s,p,w){
     const next=move(s,i,p,w).state;
     out.push({i,next,order:positionScore(next,p,w)});
   }
-  out.sort((a,b)=>b.order-a.order||a.i-b.i);
+  out.sort((a,b)=>{
+    const ah=budget?.history.get(p+':'+a.i)??0,bh=budget?.history.get(p+':'+b.i)??0;
+    const ak=budget?.killers.get(p+':'+(s.ply??0))===a.i?1:0;
+    const bk=budget?.killers.get(p+':'+(s.ply??0))===b.i?1:0;
+    return (b.order-a.order)||(bk-ak)||(bh-ah)||(a.i-b.i);
+  });
   return out;
 }
 function search(s,root,w,depth,alpha,beta,budget,ply=0){
@@ -95,20 +100,38 @@ function search(s,root,w,depth,alpha,beta,budget,ply=0){
   if(terminal!==null)return {value:terminal,complete:true};
   if(depth===0)return {value:positionScore(s,root,w),complete:true};
   if(budget.nodes>=budget.limit)return {value:positionScore(s,root,w),complete:false};
+  const key=s.turn+'|'+s.board.map(c=>c.o+','+c.v).join(';')+'|'+s.ammo.join(',')+'|'+s.jobs.join(',');
+  const alphaOriginal=alpha,betaOriginal=beta,cached=budget.tt.get(key);
+  if(cached&&cached.depth>=depth){
+    budget.transpositionHits++;
+    if(cached.flag==='exact')return {value:cached.value,complete:true};
+    if(cached.flag==='lower')alpha=Math.max(alpha,cached.value);
+    else if(cached.flag==='upper')beta=Math.min(beta,cached.value);
+    if(alpha>=beta)return {value:cached.value,complete:true};
+  }
   budget.nodes++;
-  const p=s.turn, moves=orderedMoves(s,p,w);
+  const p=s.turn,moves=orderedMoves(s,p,w,budget);
   if(!moves.length)return {value:positionScore(s,root,w),complete:true};
   const maximizing=p===root;
-  let best=maximizing?-Infinity:Infinity;
+  let best=maximizing?-Infinity:Infinity,bestMove=null;
   for(const candidate of moves){
     if(budget.nodes>=budget.limit)return {value:best,complete:false};
     const result=search(candidate.next,root,w,depth-1,alpha,beta,budget,ply+1);
     if(!result.complete)return {value:best,complete:false};
     const value=result.value;
-    if(maximizing){best=Math.max(best,value);alpha=Math.max(alpha,best)}
-    else{best=Math.min(best,value);beta=Math.min(beta,best)}
-    if(beta<=alpha)break;
+    if(maximizing?value>best:value<best){best=value;bestMove=candidate.i;}
+    if(maximizing){alpha=Math.max(alpha,best)}else{beta=Math.min(beta,best)}
+    if(beta<=alpha){
+      budget.cutoffs++;
+      const killerKey=p+':'+(s.ply??0);
+      budget.killers.set(killerKey,candidate.i);
+      const historyKey=p+':'+candidate.i;
+      budget.history.set(historyKey,(budget.history.get(historyKey)??0)+depth*depth);
+      break;
+    }
   }
+  const flag=best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact';
+  if(budget.tt.size<50000)budget.tt.set(key,{depth,value:best,flag,bestMove});
   return {value:best,complete:true};
 }
 export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
@@ -124,8 +147,8 @@ export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   return best;
 }
 export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null}={}){
-  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit)};
-  const moves=orderedMoves(s,p,w);
+  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0};
+  const moves=orderedMoves(s,p,w,budget);
   let best=moves[0]?.i,bestScore=moves[0]?.order??-Infinity;
   let completedDepth=0,completedScore=bestScore;
   // Iterative deepening: only publish a move from a fully completed depth.
@@ -151,6 +174,8 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null}
     stats.depth=completedDepth;
     stats.requestedDepth=depth;
     stats.nodeLimit=nodeLimit;
+    stats.transpositionHits=budget.transpositionHits;
+    stats.cutoffs=budget.cutoffs;
     stats.score=completedScore;
   }
   return best;
