@@ -69,8 +69,9 @@ export function chooseMcts(state,player=state.turn,{
     // Selection
     while(!node.untried.length&&node.children.length&&!node.state.gameOver){
       node=node.children.reduce((a,b)=>{
-        const ua=b.value/(b.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(b.visits||1));
-        const ub=a.value/(a.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(a.visits||1));
+        const sign=node.player===player?1:-1;
+        const ua=sign*b.value/(b.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(b.visits||1));
+        const ub=sign*a.value/(a.visits||1)+exploration*Math.sqrt(Math.log(node.visits+1)/(a.visits||1));
         return ua>ub?b:a;
       });
     }
