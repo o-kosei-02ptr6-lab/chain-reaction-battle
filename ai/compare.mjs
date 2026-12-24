@@ -77,3 +77,8 @@ export function compareAgents({
     alphaSecondScore:games.filter(g=>g.swap).reduce((n,g)=>n+g.alphaScore,0)/seeds.length,
     alphaMetrics:summarize('alpha'),mctsMetrics:summarize('mcts'),gamesDetail:games};
 }
+
+if (process.argv[1]?.endsWith('compare.mjs')) {
+  const report=compareAgents();
+  process.stdout.write(JSON.stringify(report,null,2)+'\\n');
+}
