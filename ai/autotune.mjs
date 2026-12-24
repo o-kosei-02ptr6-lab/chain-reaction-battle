@@ -95,10 +95,44 @@ function orderedMoves(s,p,w,budget=null){
   });
   return out;
 }
+function quiescence(s,root,w,alpha,beta,budget,ply=0,qDepth=2){
+  const terminal=terminalScore(s,root,ply);
+  if(terminal!==null)return {value:terminal,complete:true};
+  const standPat=positionScore(s,root,w);
+  if(qDepth<=0||budget.nodes>=budget.limit)return {value:standPat,complete:budget.nodes<budget.limit};
+  const maximizing=s.turn===root;
+  if(maximizing){
+    if(standPat>=beta)return {value:standPat,complete:true};
+    alpha=Math.max(alpha,standPat);
+  }else{
+    if(standPat<=alpha)return {value:standPat,complete:true};
+    beta=Math.min(beta,standPat);
+  }
+  const forcing=[];
+  for(let i=0;i<s.board.length;i++){
+    const cell=s.board[i];
+    if(cell.o!==s.turn||cell.v!==3)continue;
+    const next=move(s,i,s.turn,w).state;
+    forcing.push({i,next,order:positionScore(next,root,w)});
+  }
+  forcing.sort((a,b)=>maximizing?b.order-a.order:a.order-b.order);
+  if(!forcing.length)return {value:standPat,complete:true};
+  let best=standPat;
+  for(const candidate of forcing){
+    if(budget.nodes>=budget.limit)return {value:best,complete:false};
+    budget.nodes++;budget.quiescenceNodes++;
+    const result=quiescence(candidate.next,root,w,alpha,beta,budget,ply+1,qDepth-1);
+    if(!result.complete)return {value:best,complete:false};
+    if(maximizing){best=Math.max(best,result.value);alpha=Math.max(alpha,best);}
+    else{best=Math.min(best,result.value);beta=Math.min(beta,best);}
+    if(beta<=alpha)break;
+  }
+  return {value:best,complete:true};
+}
 function search(s,root,w,depth,alpha,beta,budget,ply=0){
   const terminal=terminalScore(s,root,ply);
   if(terminal!==null)return {value:terminal,complete:true};
-  if(depth===0)return {value:positionScore(s,root,w),complete:true};
+  if(depth===0)return quiescence(s,root,w,alpha,beta,budget,ply,2);
   if(budget.nodes>=budget.limit)return {value:positionScore(s,root,w),complete:false};
   const key=ply+'|'+s.turn+'|'+s.board.map(c=>c.o+','+c.v).join(';')+'|'+s.ammo.join(',')+'|'+s.jobs.join(',');
   const alphaOriginal=alpha,betaOriginal=beta,cached=budget.tt.get(key);
@@ -147,7 +181,7 @@ export function chooseShot(s,p,w=DEFAULT_WEIGHTS){
   return best;
 }
 export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null}={}){
-  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0};
+  const started=performance.now(),budget={nodes:0,limit:Math.max(1,nodeLimit),tt:new Map(),killers:new Map(),history:new Map(),transpositionHits:0,cutoffs:0,quiescenceNodes:0};
   const moves=orderedMoves(s,p,w,budget);
   let best=moves[0]?.i,bestScore=moves[0]?.order??-Infinity;
   let completedDepth=0,completedScore=bestScore;
@@ -176,6 +210,7 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null}
     stats.nodeLimit=nodeLimit;
     stats.transpositionHits=budget.transpositionHits;
     stats.cutoffs=budget.cutoffs;
+    stats.quiescenceNodes=budget.quiescenceNodes;
     stats.score=completedScore;
   }
   return best;
