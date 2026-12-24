@@ -160,3 +160,26 @@ test('スナイパーAIは合法な追加攻撃先を返し、保留状態を保
   const target=(await import('../ai/autotune.mjs')).chooseShot(state,0);
   assert.equal(target,15);
 });
+
+
+test('MCTS実験AIは共有ルール上の合法手を返し、探索統計を記録する', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const { chooseMcts } = await import('../ai/mcts.mjs');
+  const s=createGame({players:2,seed:20261224});
+  const stats={};
+  const selected=chooseMcts(s,s.turn,{iterations:24,rolloutPlies:8,seed:7,stats});
+  assert.ok(s.board[selected]?.o===s.turn);
+  assert.equal(stats.iterations,24);
+  assert.ok(stats.rootChildren>0);
+  assert.ok(stats.elapsedMs>=0);
+});
+
+test('αβ探索は置換表とカットオフ統計を返す', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261224});
+  const stats={};
+  const selected=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:3,nodeLimit:600,stats});
+  assert.ok(s.board[selected]?.o===s.turn);
+  assert.ok(Number.isInteger(stats.transpositionHits));
+  assert.ok(Number.isInteger(stats.cutoffs));
+});
