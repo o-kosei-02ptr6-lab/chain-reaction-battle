@@ -88,7 +88,7 @@ export function chooseMcts(state,player=state.turn,{
     for(let cur=node;cur;cur=cur.parent){cur.visits++;cur.value+=result;}
   }
   const chosen=root.children.length
-    ?root.children.reduce((a,b)=>b.visits>a.visits|| (b.visits===a.visits&&b.value>b.value?true:false)?b:a).move
+    ?root.children.reduce((a,b)=>b.visits>a.visits|| (b.visits===a.visits&&(b.value/(b.visits||1))>(a.value/(a.visits||1)))?b:a).move
     :moves[0];
   if(stats){stats.iterations=budget;stats.rootChildren=root.children.length;
     stats.elapsedMs=performance.now()-started;
