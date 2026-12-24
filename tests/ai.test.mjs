@@ -204,3 +204,14 @@ test('静止探索は有効・無効を切り替えられ、無効時は追加�
   assert.ok(s.board[selected]?.o===s.turn);
   assert.equal(stats.quiescenceNodes,0);
 });
+
+test('静止探索の読みの深さを指定できる', async () => {
+  const { createGame } = await import('../ai/engine.mjs');
+  const s=createGame({players:2,seed:20261225});
+  const stats={};
+  const selected=choose(s,s.turn,DEFAULT_WEIGHTS,{depth:1,nodeLimit:500,quiescenceDepth:3,stats});
+  assert.ok(s.board[selected]?.o===s.turn);
+  assert.equal(stats.quiescenceDepth,3);
+  assert.ok(stats.nodes<=500);
+  assert.ok(stats.quiescenceNodes>=0);
+});
