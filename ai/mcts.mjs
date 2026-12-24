@@ -97,7 +97,7 @@ export function chooseMcts(state,player=state.turn,{
     }
     // Expansion
     if(node.untried.length&&!node.state.gameOver){
-      const at=Math.floor(random()*node.untried.length),moveIndex=node.untried.splice(at,1)[0];
+      const at=random()<.8?0:Math.floor(random()*node.untried.length),moveIndex=node.untried.splice(at,1)[0];
       const next=apply(node.state,moveIndex,node.player);
       const child={state:next,player:next.turn,move:moveIndex,visits:0,value:0,
         prior:Math.tanh((quickScore(next,player)-quickScore(node.state,player))/4),children:[],
