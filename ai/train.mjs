@@ -7,12 +7,14 @@ const previous=JSON.parse(fs.readFileSync(path,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
 
-// Search-depth-4 iterative-deepening trial. Randomize training seeds as well as holdout seeds,
-// so repeated runs do not keep optimizing against the same small set of positions.
+// Expanded training budget: 22 rounds x 8 seeds x 3 paired comparisons x 2 seats
+// = 1,056 training games, followed by 400 fresh independent validation games.
 const trainingSeed=randomBytes(4).readUInt32LE(0)||1;
+const trainingRounds=22;
+const seedsPerRound=8;
 const tuned=tune({
-  rounds:18,
-  seedsPerRound:8,
+  rounds:trainingRounds,
+  seedsPerRound,
   seed:trainingSeed,
   initialWeights:baseline,
   jobs:['none','none']
@@ -28,7 +30,6 @@ let score=0,wins=0,losses=0,draws=0;
 let firstScore=0,secondScore=0,totalPlies=0,decisive=0;
 const outcomes=[],pairedScores=[];
 for(const seed of validationSeeds){
-  // Each seed is a paired comparison: both agents play once as first and once as second.
   const seedScores=[];
   for(const swap of [false,true]){
     const r=runMatch({
@@ -62,25 +63,23 @@ const seatScores={
   first:firstScore/validationSeeds.length,
   second:secondScore/validationSeeds.length
 };
-// Complementary seat scores expose first-player advantage in the baseline itself.
 const baselineSeatScores={
   first:1-seatScores.second,
   second:1-seatScores.first
 };
-// Require both a meaningful point estimate and evidence that the result is above parity.
-// Also reject candidates that only win from one seat.
 const adopted=tuned.accepted>0 &&
   validationScore>=0.55 &&
   confidence95.lower>0.50 &&
   seatScores.first>=0.50 &&
   seatScores.second>=0.50;
 const finalWeights=adopted?tuned.weights:baseline;
+const trainingGames=tuned.history.reduce((n,h)=>n+h.games,0);
 const report={
   generatedAt:new Date().toISOString(),
   configuration:{
-    rounds:18,seedsPerRound:8,trainingSeed,
+    rounds:trainingRounds,seedsPerRound,trainingSeed,
     trainingMaxPly:180,trainingNodeLimit:1800,
-    trainingGames:tuned.history.reduce((n,h)=>n+h.games,0),
+    trainingGames,
     validationGames,validationSeeds:validationSeeds.length,
     validationSeedsList:validationSeeds,
     maxPly:180,nodeLimit:1800,seatSwapped:true,
@@ -115,6 +114,6 @@ if(adopted){
   fs.writeFileSync(path,JSON.stringify(updated,null,2)+'\\n');
 }
 console.log(JSON.stringify({
-  acceptedRounds:tuned.accepted,validation:report.validation,adopted,
+  trainingGames,acceptedRounds:tuned.accepted,validation:report.validation,adopted,
   elapsedMs:report.elapsedMs
 },null,2));
