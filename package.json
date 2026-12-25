@@ -1,0 +1,10 @@
+{
+  "name": "chain-reaction-battle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check ai/autotune.mjs && node --check ai/engine.mjs && node --check ai/mcts.mjs && node --check ai/compare.mjs && node --check ai/quiescence-depth-benchmark.mjs && node --check ai/tt-move-order-benchmark.mjs",
+    "compare:mcts": "node ai/compare.mjs"
+  }
+}

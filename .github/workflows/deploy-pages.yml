@@ -1,0 +1,48 @@
+name: Deploy game to GitHub Pages
+
+# Retry deployment after Pages environment branch policy update
+
+on:
+  push:
+    branches:
+      - setup/rule-audit-and-ai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare Pages site
+        run: |
+          mkdir -p _site/ai
+          cp -R web/. _site/
+          cp -R ai/. _site/ai/
+          mkdir -p _site/web
+          base64 --decode web/v10.html.gz.b64 | gzip -dc > _site/web/index.html
+
+      - name: Upload web directory
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

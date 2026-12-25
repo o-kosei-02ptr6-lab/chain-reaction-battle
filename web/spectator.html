@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>AI対局 観戦・棋譜再生</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b293b;--line:#34465d;--text:#edf4fb;--muted:#aab9ca;--p0:#36a7d9;--p1:#e18b54;--accent:#85c7f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;padding:18px 12px 32px}
+main{max-width:620px;margin:auto}h1{font-size:1.35rem;margin:0 0 6px}.sub{color:var(--muted);font-size:.9rem;margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;color:var(--muted);font-size:.85rem;margin-bottom:6px}
+select,button,input{font:inherit}select{width:100%;background:#0f1b2a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-size:.88rem}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}.p0{background:var(--p0)}.p1{background:var(--p1)}
+#board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%;max-width:520px;margin:12px auto 4px;aspect-ratio:1}
+.cell{border:1px solid #52647a;border-radius:7px;background:#26374b;position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.cell:nth-child(12n+1),.cell:nth-child(12n+3),.cell:nth-child(12n+5),.cell:nth-child(12n+8),.cell:nth-child(12n+10),.cell:nth-child(12n+12){background:#30445b}
+.cell .value{font-size:clamp(1.05rem,5vw,1.8rem);font-weight:750;font-variant-numeric:tabular-nums}
+.cell.owner0{box-shadow:inset 0 0 0 2px var(--p0)}.cell.owner1{box-shadow:inset 0 0 0 2px var(--p1)}
+.cell.last{outline:3px solid #f6d365;outline-offset:-3px}
+.cell .coord{position:absolute;top:2px;left:4px;font-size:.55rem;color:#b6c4d2;opacity:.7}
+.status{font-weight:650;text-align:center;margin:8px 0 2px}.detail{text-align:center;color:var(--muted);font-size:.9rem;min-height:1.5em}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:12px}
+button{border:1px solid var(--line);border-radius:9px;background:#26384d;color:var(--text);padding:10px 4px;min-height:42px}
+button.primary{background:#245b7c;border-color:#397fa4}button:disabled{opacity:.35}
+input[type=range]{width:100%;accent-color:var(--accent);margin:12px 0 2px}
+.range-label{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#132033;border-radius:9px;padding:10px}.stat small{display:block;color:var(--muted);font-size:.76rem}.stat strong{font-size:1rem}
+.note{font-size:.8rem;color:var(--muted);line-height:1.5}
+@media(min-width:520px){body{padding-top:28px}.panel{padding:18px}}
+</style>
+</head>
+<body>
+<main>
+<h1>AI対局 観戦画面</h1>
+<p class="sub">静止探索（ON／OFF）比較で保存した対局を、1手ずつ再生できます。</p>
+<section class="panel">
+<label for="gameSelect">観戦する対局</label>
+<select id="gameSelect"><option>対局データを読み込み中…</option></select>
+<div class="legend"><span><i class="dot p0"></i>先手（青）</span><span><i class="dot p1"></i>後手（橙）</span></div>
+<div id="board" aria-label="6×6の対局盤面"></div>
+<div id="status" class="status">読み込み中…</div>
+<div id="detail" class="detail"></div>
+</section>
+<section class="panel">
+<div class="range-label"><span>開始</span><strong id="moveCount">0 / 0 手</strong><span>終了</span></div>
+<input id="moveRange" type="range" min="0" max="0" value="0" step="1" aria-label="再生する手数">
+<div class="controls">
+<button id="firstBtn">|◀</button><button id="prevBtn">◀</button><button id="playBtn" class="primary">▶ 再生</button><button id="nextBtn">▶</button><button id="lastBtn">▶|</button>
+</div>
+<p class="note">再生中は約0.7秒ごとに1手進みます。スライダーを動かすと任意の局面を確認できます。</p>
+</section>
+<section class="panel">
+<div class="stats">
+<div class="stat"><small>現在の手番</small><strong id="turnStat">—</strong></div>
+<div class="stat"><small>直前の分裂段階</small><strong id="waveStat">—</strong></div>
+<div class="stat"><small>直前の分裂マス数</small><strong id="explodeStat">—</strong></div>
+<div class="stat"><small>記録局数</small><strong id="gameStat">—</strong></div>
+</div>
+</section>
+<p class="note">この画面は保存済みの代表対局を再生する観戦用です。実時間で学習中の対局を中継する機能ではありません。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let games=[],states=[],currentGame=0,step=0,timer=null;
+const names=["先手・青","後手・橙"];
+function decodeBoard(s){return [...s].map(ch=>{const x=Number(ch);if(!x)return {o:-1,v:0};const o=Math.floor((x-1)/4);return {o,v:x-o*4-1};});}
+function neighbors(i){const r=Math.floor(i/6),c=i%6;return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([y,x])=>y>=0&&y<6&&x>=0&&x<6).map(([y,x])=>y*6+x);}
+function resolve(board,start,player){
+ let queue=[start],waves=0,total=0;
+ while(queue.length){const next=[];let exploded=0;
+  for(const i of queue){if(board[i].v<4)continue;board[i]={o:-1,v:0};exploded++;total++;
+   for(const j of neighbors(i)){board[j].v++;board[j].o=player;if(board[j].v>=4)next.push(j);}
+  }
+  if(exploded)waves++;queue=next;
+ }
+ return {waves,total};
+}
+function buildStates(g){
+ const board=decodeBoard(g.start),out=[{board:board.map(x=>({...x})),move:null}];
+ [...g.moves].forEach((ch,k)=>{const player=k%2,cell=parseInt(ch,36);board[cell].v++;board[cell].o=player;
+  const split=board[cell].v>=4?resolve(board,cell,player):{waves:0,total:0};
+  out.push({board:board.map(x=>({...x})),move:{player,cell,...split}});
+ });
+ return out;
+}
+function stop(){if(timer!==null){clearInterval(timer);timer=null;} $("playBtn").textContent="▶ 再生";}
+function draw(){
+ const g=games[currentGame],s=states[step];if(!g||!s)return;
+ const last=s.move?.cell??-1;
+ $("board").innerHTML="";
+ s.board.forEach((cell,i)=>{const el=document.createElement("div");el.className="cell"+(cell.o===0?" owner0":cell.o===1?" owner1":"")+(i===last?" last":"");
+  const coord=document.createElement("span");coord.className="coord";coord.textContent=(Math.floor(i/6)+1)+","+(i%6+1);el.append(coord);
+  const val=document.createElement("span");val.className="value";val.textContent=cell.v?cell.v:"";if(cell.o===0)val.style.color="#8bdcff";if(cell.o===1)val.style.color="#ffc18f";el.append(val);$("board").append(el);
+ });
+ const total=g.moves.length;
+ $("moveCount").textContent=step+" / "+total+" 手";$("moveRange").value=step;$("moveRange").max=total;
+ $("firstBtn").disabled=step===0;$("prevBtn").disabled=step===0;$("nextBtn").disabled=step===total;$("lastBtn").disabled=step===total;
+ $("turnStat").textContent=step===total?"対局終了":names[step%2];
+ $("waveStat").textContent=s.move?s.move.waves+" 段階":"—";
+ $("explodeStat").textContent=s.move?s.move.total+" マス":"—";
+ $("gameStat").textContent=(currentGame+1)+" / "+games.length+" 局";
+ if(step===0){$("status").textContent="初期盤面";$("detail").textContent="最初の手を再生してください。";}
+ else{const m=s.move;const row=Math.floor(m.cell/6)+1,col=m.cell%6+1;
+  $("status").textContent=step+"手目："+names[m.player]+" が "+row+"行"+col+"列 を選択";
+  $("detail").textContent=m.waves?("分裂 "+m.waves+" 段階・合計 "+m.total+" マスが爆発"):"分裂なし";
+ }
+ if(step===total){const winner=g.swap?1:0;$("status").textContent="対局終了 — 静止探索ON側の勝利";$("detail").textContent="この記録ではOFF側よりON側が勝利しました。";}
+}
+function setStep(n){step=Math.max(0,Math.min(states.length-1,n));draw();}
+function togglePlay(){if(timer!==null){stop();return;}if(step>=states.length-1)setStep(0);$("playBtn").textContent="⏸ 一時停止";timer=setInterval(()=>{if(step>=states.length-1){stop();return;}setStep(step+1);},700);}
+async function init(){
+ try{const r=await fetch("./replays/latest.json",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();games=data.games;
+  $("gameSelect").innerHTML="";
+  games.forEach((g,i)=>{const opt=document.createElement("option");opt.value=i;opt.textContent="対局 "+(i+1)+"（"+(g.swap?"後手がON":"先手がON")+"）";$("gameSelect").append(opt);});
+  $("gameSelect").addEventListener("change",()=>{stop();currentGame=Number($("gameSelect").value);states=buildStates(games[currentGame]);setStep(0);});
+  $("firstBtn").onclick=()=>{stop();setStep(0)};$("prevBtn").onclick=()=>{stop();setStep(step-1)};$("nextBtn").onclick=()=>{stop();setStep(step+1)};$("lastBtn").onclick=()=>{stop();setStep(states.length-1)};$("playBtn").onclick=togglePlay;$("moveRange").oninput=e=>{stop();setStep(Number(e.target.value));};
+  states=buildStates(games[0]);setStep(0);
+ }catch(e){$("status").textContent="対局データを読み込めませんでした。";$("detail").textContent=String(e);}
+}
+init();
+</script>
+</body>
+</html>
