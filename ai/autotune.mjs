@@ -68,6 +68,7 @@ export function features(s,p){
   const elim=oc===0?1:1/(1+oc),distance=1/Math.max(1,oc);
   return [cnt,energy,threat,s.ammo?.[p]??0,mobility,-exposure,-isolation,elim,-lossRisk,distance];
 }
+export function evaluatePosition(s,p,w=DEFAULT_WEIGHTS){return evalScore(s,p,w)}
 function terminalScore(s,root,ply){
   if(!s.gameOver)return null;
   if(s.winner===root)return 1e8-ply;
@@ -239,7 +240,14 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
   }
   const a=alive(s);
   const scoreA=s.gameOver?(s.winner===0?1:s.winner===null?.5:0):.5;
-  return {scoreA,scoreB:1-scoreA,plies:s.ply,draw:!s.gameOver||s.draw||a.length!==1,metrics,...(moveLog?{moves:moveLog}: {})};
+  const finalAdvantageA=evalScore(s,0,wA)-evalScore(s,1,wA);
+  const finalAdvantageB=evalScore(s,1,wB)-evalScore(s,0,wB);
+  const positionScale=40;
+  const positionAdjustedScoreA=s.gameOver?scoreA:0.5+0.5*Math.tanh(finalAdvantageA/positionScale);
+  const positionAdjustedScoreB=s.gameOver?1-scoreA:0.5+0.5*Math.tanh(finalAdvantageB/positionScale);
+  return {scoreA,scoreB:1-scoreA,positionAdjustedScoreA,positionAdjustedScoreB,
+    finalAdvantageA,finalAdvantageB,positionScale,plies:s.ply,
+    draw:!s.gameOver||s.draw||a.length!==1,metrics,...(moveLog?{moves:moveLog}: {})};
 }
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
