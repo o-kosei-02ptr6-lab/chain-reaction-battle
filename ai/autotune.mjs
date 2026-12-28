@@ -307,9 +307,15 @@ export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],wei
   };
 }
 
-export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFAULT_WEIGHTS,jobs=['none','none']}={}){
-  let champion={...initialWeights};const random=rng32(seed),history=[];let accepted=0;
-  for(let r=0;r<rounds;r++){
+export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFAULT_WEIGHTS,jobs=['none','none'],resume=null,onRound=null}={}) {
+  let champion={...(resume?.champion??initialWeights)};
+  const random=rng32(seed),history=[...(resume?.history??[])];
+  let accepted=resume?.accepted??0;
+  const completed=resume?.completedRounds??0;
+  // Each completed round consumes 10 direction values, seedsPerRound proposal seeds,
+  // and seedsPerRound confirmation seeds from the deterministic PRNG.
+  for(let i=0;i<completed*(KEYS.length+2*seedsPerRound);i++)random();
+  for(let r=completed;r<rounds;r++){
     const d=Object.fromEntries(KEYS.map(k=>[k,random()<.5?-1:1])),plus={},minus={};
     for(const k of KEYS){const step=.12*Math.max(.25,Math.abs(champion[k]));plus[k]=clamp(champion[k]+step*d[k],...BOUNDS[k]);minus[k]=clamp(champion[k]-step*d[k],...BOUNDS[k])}
     const seeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
@@ -321,6 +327,7 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     const adopted=confirm.winScore>=.515;
     if(adopted){champion=proposal;accepted++}
     history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
+    onRound?.({completedRounds:r+1,champion:{...champion},accepted,history:[...history]});
   }
   return {weights:champion,accepted,attempted:rounds,history,jobs};
 }
