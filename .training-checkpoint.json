@@ -2,7 +2,7 @@
   "version": 1,
   "phase": "tuning",
   "trainingSeed": 3977510173,
-  "completedRounds": 17,
+  "completedRounds": 18,
   "champion": {
     "material": 8.04344828109711,
     "energy": 1.2113892418913776,
@@ -378,6 +378,28 @@
       "confirmationScore": 0.3792654745701059,
       "games": 48,
       "averagePlies": 120.25,
+      "weights": {
+        "material": 8.04344828109711,
+        "energy": 1.2113892418913776,
+        "splitThreat": 1.319761069532957,
+        "ammo": 1.8753100094921027,
+        "mobility": 0.37150360631773505,
+        "exposureRisk": 1.3083611534526085,
+        "isolationRisk": 0.8559252012924499,
+        "opponentElimination": 2.0770525462768807,
+        "ownColorLossRisk": 1.9211380191734013,
+        "winDistance": 0.9179516349832394
+      }
+    },
+    {
+      "round": 18,
+      "adopted": false,
+      "plusScore": 0.44768928639051003,
+      "minusScore": 0.5869381849166254,
+      "gradientSignal": -0.13924889852611538,
+      "confirmationScore": 0.46313733370215354,
+      "games": 48,
+      "averagePlies": 108.0625,
       "weights": {
         "material": 8.04344828109711,
         "energy": 1.2113892418913776,
