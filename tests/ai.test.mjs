@@ -98,6 +98,9 @@ test('上限手数で終了した未決着対局は引き分けとして0.5点�
   assert.equal(result.draw, true);
   assert.equal(result.scoreA, 0.5);
   assert.equal(result.scoreB, 0.5);
+  assert.ok(result.drawAdjustedScoreA>=0.25&&result.drawAdjustedScoreA<=0.75);
+  assert.ok(result.drawAdjustedScoreB>=0.25&&result.drawAdjustedScoreB<=0.75);
+  assert.ok(Math.abs(result.drawAdjustedScoreA+result.drawAdjustedScoreB-1)<1e-9);
 });
 
 test('無職・爆弾魔・スナイパーの2人戦シミュレーションは有限手数で終了する', () => {

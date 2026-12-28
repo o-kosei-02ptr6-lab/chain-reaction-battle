@@ -245,7 +245,13 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
   const positionScale=40;
   const positionAdjustedScoreA=s.gameOver?scoreA:0.5+0.5*Math.tanh(finalAdvantageA/positionScale);
   const positionAdjustedScoreB=s.gameOver?1-scoreA:0.5+0.5*Math.tanh(finalAdvantageB/positionScale);
+  // Only unresolved games receive a conservative position-based tie-break score.
+  // The adjustment is capped at +/-0.25, preserving actual wins/losses as decisive.
+  const drawPositionWeight=0.25;
+  const drawAdjustedScoreA=0.5+drawPositionWeight*Math.tanh(finalAdvantageA/positionScale);
+  const drawAdjustedScoreB=0.5+drawPositionWeight*Math.tanh(finalAdvantageB/positionScale);
   return {scoreA,scoreB:1-scoreA,positionAdjustedScoreA,positionAdjustedScoreB,
+    drawAdjustedScoreA,drawAdjustedScoreB,drawPositionWeight,
     finalAdvantageA,finalAdvantageB,positionScale,plies:s.ply,
     draw:!s.gameOver||s.draw||a.length!==1,metrics,...(moveLog?{moves:moveLog}: {})};
 }
@@ -253,7 +259,7 @@ function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
   for(const seed of seeds)for(const swap of [false,true]){
     const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
-    score+=swap?r.scoreB:r.scoreA;games++;plies+=r.plies;decisive+=Number(!r.draw);
+    score+=r.draw?(swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA):(swap?r.scoreB:r.scoreA);games++;plies+=r.plies;decisive+=Number(!r.draw);
   }
   return {winScore:score/games,games,averagePlies:plies/games,decisive};
 }
