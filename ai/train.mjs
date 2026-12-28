@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { tune, runMatch } from './autotune.mjs';
 
@@ -15,20 +14,12 @@ let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8'
 if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
 
 function persistCheckpoint(data){
+  // Keep checkpoints on the runner; the workflow uploads them as an artifact.
+  // Never commit/push checkpoint files, which generated unwanted GitHub emails.
   fs.writeFileSync(checkpointPath,JSON.stringify(data,null,2)+'\n');
-  execFileSync('git',['add',checkpointPath],{stdio:'inherit'});
-  try { execFileSync('git',['diff','--cached','--quiet']); }
-  catch {
-    execFileSync('git',['-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m',`Checkpoint AI training: ${data.phase} ${data.completedRounds??data.completedValidationSeeds??0}`],{stdio:'inherit'});
-    execFileSync('git',['push','-o','notification=false','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
-  }
 }
 function removeCheckpoint(){
-  if(!fs.existsSync(checkpointPath)) return;
-  fs.rmSync(checkpointPath);
-  execFileSync('git',['add','-A',checkpointPath],{stdio:'inherit'});
-  execFileSync('git',['-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Complete AI training checkpoint'],{stdio:'inherit'});
-  execFileSync('git',['push','-o','notification=false','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
+  if(fs.existsSync(checkpointPath)) fs.rmSync(checkpointPath);
 }
 const seed=checkpoint?.trainingSeed??trainingSeed;
 let tuned;
