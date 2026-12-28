@@ -52,8 +52,11 @@ const seedSet=new Set(checkpoint.validationSeeds??[]);
 if(seedSet.size===0){while(seedSet.size<validationGamesPerSeat)seedSet.add(randomBytes(4).readUInt32LE(0)||1);checkpoint.validationSeeds=[...seedSet];persistCheckpoint(checkpoint);}
 const validationSeeds=checkpoint.validationSeeds;
 let {score=0,wins=0,losses=0,draws=0,firstScore=0,secondScore=0,
-  rawScore=0,rawFirstScore=0,rawSecondScore=0,totalPlies=0,decisive=0,
-  outcomes=[],pairedScores=[],pairedRawScores=[]}=checkpoint;
+  rawScore=checkpoint.rawScore??checkpoint.score??0,
+  rawFirstScore=checkpoint.rawFirstScore??checkpoint.firstScore??0,
+  rawSecondScore=checkpoint.rawSecondScore??checkpoint.secondScore??0,
+  totalPlies=0,decisive=0,outcomes=[],pairedScores=[],
+  pairedRawScores=checkpoint.pairedRawScores??checkpoint.pairedScores??[]}=checkpoint;
 for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++){
   const seedValue=validationSeeds[si],seedScores=[],seedRawScores=[];
   for(const swap of [false,true]){
