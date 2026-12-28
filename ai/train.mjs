@@ -20,7 +20,7 @@ function persistCheckpoint(data){
   try { execFileSync('git',['diff','--cached','--quiet']); }
   catch {
     execFileSync('git',['-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m',`Checkpoint AI training: ${data.phase} ${data.completedRounds??data.completedValidationSeeds??0}`],{stdio:'inherit'});
-    execFileSync('git',['push','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
+    execFileSync('git',['push','-o','notification=false','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
   }
 }
 function removeCheckpoint(){
@@ -28,7 +28,7 @@ function removeCheckpoint(){
   fs.rmSync(checkpointPath);
   execFileSync('git',['add','-A',checkpointPath],{stdio:'inherit'});
   execFileSync('git',['-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com','commit','-m','Complete AI training checkpoint'],{stdio:'inherit'});
-  execFileSync('git',['push','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
+  execFileSync('git',['push','-o','notification=false','origin','HEAD:setup/rule-audit-and-ai'],{stdio:'inherit'});
 }
 const seed=checkpoint?.trainingSeed??trainingSeed;
 let tuned;
