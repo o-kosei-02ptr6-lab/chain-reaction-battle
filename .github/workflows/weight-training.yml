@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: chain-reaction-weight-training
@@ -29,6 +30,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Restore latest resumable checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/weight-training.yml/runs?branch=setup%2Frule-audit-and-ai&status=completed&per_page=50" --jq '.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)) | .id')
+          for run_id in $runs; do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$run_id/artifacts" --jq '[.artifacts[] | select(.name == "ai-training-checkpoint" and .expired == false)] | length')
+            if [ "$count" -gt 0 ]; then
+              echo "Restoring checkpoint artifact from run $run_id"
+              gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ai-training-checkpoint --dir .
+              break
+            fi
+          done
       - name: Run tests
         run: npm test
       - name: Train and independently validate weights
@@ -55,7 +69,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add ai/weights.json
             git commit -m "Adopt independently validated AI weights"
-            git push origin HEAD:setup/rule-audit-and-ai
+            git push -o notification=false origin HEAD:setup/rule-audit-and-ai
           else
             echo "No candidate passed the independent validation gate; weights unchanged."
           fi
