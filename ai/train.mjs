@@ -60,7 +60,7 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
     else{firstScore+=candidateScore;rawFirstScore+=rawCandidateScore;}
     outcomes.push(candidateScore);seedScores.push(candidateScore);seedRawScores.push(rawCandidateScore);
     if(si<3 && Array.isArray(r.moves) && r.moves.length){
-      const replayStart=r.moves[0].before;
+      const replayStart=r.moves[0].before.map(v=>Number(v).toString(36)).join('');
       const replayMoves=r.moves.map(m=>Number(m.cell).toString(36)).join('');
       diagnosticGames.push({seed:seedValue,candidateSeat:swap?"second":"first",swap,score:rawCandidateScore,candidateScore,draw:r.draw,plies:r.plies,finalAdvantageCandidate:swap?r.finalAdvantageB:r.finalAdvantageA,start:replayStart,moves:replayMoves});
     }
