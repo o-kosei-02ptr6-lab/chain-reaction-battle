@@ -120,7 +120,7 @@ function draw(){
 function setStep(n){step=Math.max(0,Math.min(states.length-1,n));draw();}
 function togglePlay(){if(timer!==null){stop();return;}if(step>=states.length-1)setStep(0);$("playBtn").textContent="⏸ 一時停止";timer=setInterval(()=>{if(step>=states.length-1){stop();return;}setStep(step+1);},700);}
 async function init(){
- try{const r=await fetch("./replays/latest.json",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();games=data.games;
+ try{const r=await fetch("./replays/latest.json",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();if(data.format!=="chain-reaction-replay"||!Array.isArray(data.games))throw Error("連鎖分裂ゲーム専用の棋譜データではありません。");games=data.games;
   $("gameSelect").innerHTML="";
   games.forEach((g,i)=>{const opt=document.createElement("option");opt.value=i;opt.textContent="対局 "+(i+1)+(g.candidateSeat?"（候補AI："+(g.candidateSeat==="second"?"後手":"先手")+"）":"（旧形式）");$("gameSelect").append(opt);});
   $("gameSelect").addEventListener("change",()=>{stop();currentGame=Number($("gameSelect").value);states=buildStates(games[currentGame]);setStep(0);});
