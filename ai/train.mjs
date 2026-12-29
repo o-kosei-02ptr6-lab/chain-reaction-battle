@@ -98,6 +98,7 @@ const newReplayGames=diagnosticGames.filter(g=>g.start&&g.moves).map(g=>({
 }));
 fs.mkdirSync('web/replays',{recursive:true});
 fs.writeFileSync(replayPath,JSON.stringify({
+  format:'chain-reaction-replay',
   generatedAt:report.generatedAt,
   runId:process.env.GITHUB_RUN_ID??null,
   games:[...(previousReplay.games??[]),...newReplayGames].slice(-20)
