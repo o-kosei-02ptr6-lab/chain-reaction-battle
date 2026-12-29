@@ -68,7 +68,7 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
   }
   pairedScores.push((seedScores[0]+seedScores[1])/2);
   pairedRawScores.push((seedRawScores[0]+seedRawScores[1])/2);
-  if((si+1)%10===0 || si+1===validationSeeds.length){
+  if((si+1)%10===0 || si+1===validationSeeds.length || si<3){
     persistCheckpoint({version:1,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores,diagnosticGames});
   }
 }
@@ -87,6 +87,21 @@ const adopted=tuned.accepted>0&&validationScore>=.55&&confidence95.lower>.50&&ra
 const finalWeights=adopted?tuned.weights:baseline;
 const trainingGames=tuned.history.reduce((n,h)=>n+h.games,0);
 const report={generatedAt:new Date().toISOString(),configuration:{rounds:trainingRounds,seedsPerRound,trainingSeed,trainingMaxPly:180,trainingNodeLimit:1800,trainingGames,validationGames,validationSeeds:validationSeeds.length,validationSeedsList:validationSeeds,maxPly:180,nodeLimit:1800,seatSwapped:true,validationMethod:'fresh paired seeds; candidate and baseline swap seats; decisive outcomes score 1/0; draws score 0.5 plus bounded position adjustment 0.25*tanh(finalAdvantage/40); paired 95% CI',drawScoring:{enabled:true,formula:'0.5 + 0.25 * tanh(candidate-perspective finalAdvantage / 40)',maxAdjustment:0.25,decisiveResultsUnaffected:true}},previousWeights:baseline,proposedWeights:tuned.weights,acceptedRounds:tuned.accepted,attemptedRounds:tuned.attempted,validation:{games:validationGames,score:validationScore,rawWinScore:rawValidationScore,rawConfidence95,wins,losses,draws,seatScores,rawSeatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,adoptionThreshold:.55,requiredLowerBound:.50,drawScoring:{weight:0.25,positionScale:40}},adopted,finalWeights,history:tuned.history,diagnostics:{sampleGames:diagnosticGames.length,recordedSeeds:3,description:'First three paired validation seeds with per-ply board states, selected cells, split waves and search stats.'},diagnosticGames,elapsedMs:Date.now()-started};
+
 fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/training-report.json',JSON.stringify(report,null,2));
+const replayPath='web/replays/latest.json';
+let previousReplay={games:[]};
+if(fs.existsSync(replayPath)){try{previousReplay=JSON.parse(fs.readFileSync(replayPath,'utf8'));}catch{}}
+const newReplayGames=diagnosticGames.filter(g=>g.start&&g.moves).map(g=>({
+  seed:g.seed,swap:g.swap,candidateSeat:g.candidateSeat,candidateScore:g.candidateScore,
+  draw:g.draw,plies:g.plies,scoreEnabled:1,start:g.start,moves:g.moves
+}));
+fs.mkdirSync('web/replays',{recursive:true});
+fs.writeFileSync(replayPath,JSON.stringify({
+  generatedAt:report.generatedAt,
+  runId:process.env.GITHUB_RUN_ID??null,
+  games:[...(previousReplay.games??[]),...newReplayGames].slice(-20)
+},null,2)+'\\n');
+
 if(adopted){const updated={...previous,weights:finalWeights,accepted:(previous.accepted??0)+tuned.accepted,attempted:(previous.attempted??0)+tuned.attempted,history:[...(previous.history??[]),...tuned.history].slice(-100),lastTraining:{generatedAt:report.generatedAt,validationScore,rawWinScore:rawValidationScore,validationGames,confidence95,rawConfidence95,seatScores,rawSeatScores,baselineSeatScores}};fs.writeFileSync(weightsPath,JSON.stringify(updated,null,2)+'\n');}
 console.log(JSON.stringify({trainingGames,acceptedRounds:tuned.accepted,validation:report.validation,adopted,elapsedMs:report.elapsedMs},null,2));
