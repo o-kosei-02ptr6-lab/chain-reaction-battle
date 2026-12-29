@@ -64,12 +64,12 @@ jobs:
           retention-days: 30
       - name: Commit adopted weights
         run: |
-          if ! git diff --quiet -- ai/weights.json; then
+          if ! git diff --quiet -- ai/weights.json web/replays/latest.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add ai/weights.json
-            git commit -m "Adopt independently validated AI weights"
+            git add ai/weights.json web/replays/latest.json
+            git commit -m "Publish replayable validation games and validated weights"
             git push -o notification=false origin HEAD:setup/rule-audit-and-ai
           else
-            echo "No candidate passed the independent validation gate; weights unchanged."
+            echo "No replay data or validated weights changed."
           fi
