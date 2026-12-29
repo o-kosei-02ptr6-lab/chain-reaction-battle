@@ -18,9 +18,6 @@ function persistCheckpoint(data){
   // Never commit/push checkpoint files, which generated unwanted GitHub emails.
   fs.writeFileSync(checkpointPath,JSON.stringify(data,null,2)+'\n');
 }
-function removeCheckpoint(){
-  if(fs.existsSync(checkpointPath)) fs.rmSync(checkpointPath);
-}
 const seed=checkpoint?.trainingSeed??trainingSeed;
 let tuned;
 if(checkpoint?.phase==='validation'){
@@ -51,7 +48,7 @@ let {score=0,wins=0,losses=0,draws=0,firstScore=0,secondScore=0,
 for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++){
   const seedValue=validationSeeds[si],seedScores=[],seedRawScores=[];
   for(const swap of [false,true]){
-    const r=runMatch({weightsA:swap?baseline:tuned.weights,weightsB:swap?tuned.weights:baseline,seed:seedValue,jobs:['none','none'],maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
+    const r=runMatch({weightsA:swap?baseline:tuned.weights,weightsB:swap?tuned.weights:baseline,seed:seedValue,jobs:['none','none'],maxPly:180,searchOptions:{depth:4,nodeLimit:1800},recordMoves:si<3});
     const rawCandidateScore=swap?r.scoreB:r.scoreA;
     const candidateScore=r.draw
       ? (swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA)
@@ -61,13 +58,13 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
     if(swap){secondScore+=candidateScore;rawSecondScore+=rawCandidateScore;}
     else{firstScore+=candidateScore;rawFirstScore+=rawCandidateScore;}
     outcomes.push(candidateScore);seedScores.push(candidateScore);seedRawScores.push(rawCandidateScore);
+    if(si<3) diagnosticGames.push({seed:seedValue,candidateSeat:swap?"second":"first",score:rawCandidateScore,draw:r.draw,plies:r.plies,finalAdvantageCandidate:swap?r.finalAdvantageB:r.finalAdvantageA,moves:r.moves??[]});
     if(rawCandidateScore===1)wins++;else if(rawCandidateScore===0)losses++;else draws++;
   }
   pairedScores.push((seedScores[0]+seedScores[1])/2);
-  const rawPairStart=outcomes.length-2;
   pairedRawScores.push((seedRawScores[0]+seedRawScores[1])/2);
   if((si+1)%10===0 || si+1===validationSeeds.length){
-    persistCheckpoint({version:1,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores});
+    persistCheckpoint({version:1,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores,diagnosticGames});
   }
 }
 const validationGames=outcomes.length,validationScore=score/validationGames;
@@ -84,8 +81,7 @@ const rawSeatScores={first:rawFirstScore/validationSeeds.length,second:rawSecond
 const adopted=tuned.accepted>0&&validationScore>=.55&&confidence95.lower>.50&&rawValidationScore>=.50&&rawConfidence95.lower>.48&&seatScores.first>=.50&&seatScores.second>=.50;
 const finalWeights=adopted?tuned.weights:baseline;
 const trainingGames=tuned.history.reduce((n,h)=>n+h.games,0);
-const report={generatedAt:new Date().toISOString(),configuration:{rounds:trainingRounds,seedsPerRound,trainingSeed,trainingMaxPly:180,trainingNodeLimit:1800,trainingGames,validationGames,validationSeeds:validationSeeds.length,validationSeedsList:validationSeeds,maxPly:180,nodeLimit:1800,seatSwapped:true,validationMethod:'fresh paired seeds; candidate and baseline swap seats; decisive outcomes score 1/0; draws score 0.5 plus bounded position adjustment 0.25*tanh(finalAdvantage/40); paired 95% CI',drawScoring:{enabled:true,formula:'0.5 + 0.25 * tanh(candidate-perspective finalAdvantage / 40)',maxAdjustment:0.25,decisiveResultsUnaffected:true}},previousWeights:baseline,proposedWeights:tuned.weights,acceptedRounds:tuned.accepted,attemptedRounds:tuned.attempted,validation:{games:validationGames,score:validationScore,rawWinScore:rawValidationScore,rawConfidence95,wins,losses,draws,seatScores,rawSeatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,adoptionThreshold:.55,requiredLowerBound:.50,drawScoring:{weight:0.25,positionScale:40}},adopted,finalWeights,history:tuned.history,elapsedMs:Date.now()-started};
+const report={generatedAt:new Date().toISOString(),configuration:{rounds:trainingRounds,seedsPerRound,trainingSeed,trainingMaxPly:180,trainingNodeLimit:1800,trainingGames,validationGames,validationSeeds:validationSeeds.length,validationSeedsList:validationSeeds,maxPly:180,nodeLimit:1800,seatSwapped:true,validationMethod:'fresh paired seeds; candidate and baseline swap seats; decisive outcomes score 1/0; draws score 0.5 plus bounded position adjustment 0.25*tanh(finalAdvantage/40); paired 95% CI',drawScoring:{enabled:true,formula:'0.5 + 0.25 * tanh(candidate-perspective finalAdvantage / 40)',maxAdjustment:0.25,decisiveResultsUnaffected:true}},previousWeights:baseline,proposedWeights:tuned.weights,acceptedRounds:tuned.accepted,attemptedRounds:tuned.attempted,validation:{games:validationGames,score:validationScore,rawWinScore:rawValidationScore,rawConfidence95,wins,losses,draws,seatScores,rawSeatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,adoptionThreshold:.55,requiredLowerBound:.50,drawScoring:{weight:0.25,positionScale:40}},adopted,finalWeights,history:tuned.history,diagnostics:{sampleGames:diagnosticGames.length,recordedSeeds:3,description:'First three paired validation seeds with per-ply board states, selected cells, split waves and search stats.'},diagnosticGames,elapsedMs:Date.now()-started};
 fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/training-report.json',JSON.stringify(report,null,2));
 if(adopted){const updated={...previous,weights:finalWeights,accepted:(previous.accepted??0)+tuned.accepted,attempted:(previous.attempted??0)+tuned.attempted,history:[...(previous.history??[]),...tuned.history].slice(-100),lastTraining:{generatedAt:report.generatedAt,validationScore,rawWinScore:rawValidationScore,validationGames,confidence95,rawConfidence95,seatScores,rawSeatScores,baselineSeatScores}};fs.writeFileSync(weightsPath,JSON.stringify(updated,null,2)+'\n');}
-removeCheckpoint();
 console.log(JSON.stringify({trainingGames,acceptedRounds:tuned.accepted,validation:report.validation,adopted,elapsedMs:report.elapsedMs},null,2));
