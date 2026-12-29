@@ -34,7 +34,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:12px 0 2px}
 <body>
 <main>
 <h1>AI対局 観戦画面</h1>
-<p class="sub">静止探索（ON／OFF）比較で保存した対局を、1手ずつ再生できます。</p>
+<p class="sub">学習・検証で保存した対局を、1手ずつ再生できます。</p>
 <section class="panel">
 <label for="gameSelect">観戦する対局</label>
 <select id="gameSelect"><option>対局データを読み込み中…</option></select>
@@ -106,14 +106,23 @@ function draw(){
   $("status").textContent=step+"手目："+names[m.player]+" が "+row+"行"+col+"列 を選択";
   $("detail").textContent=m.waves?("分裂 "+m.waves+" 段階・合計 "+m.total+" マスが爆発"):"分裂なし";
  }
- if(step===total){const winner=g.swap?1:0;$("status").textContent="対局終了 — 静止探索ON側の勝利";$("detail").textContent="この記録ではOFF側よりON側が勝利しました。";}
+ if(step===total){
+  if(typeof g.candidateScore==="number"){
+    const result=g.candidateScore===1?"候補AIの勝利":g.candidateScore===0?"基準AIの勝利":"引き分け";
+    $("status").textContent="対局終了 — "+result;
+    $("detail").textContent="候補AI："+(g.candidateSeat==="second"?"後手":"先手")+"／"+g.plies+"手";
+  }else{
+    $("status").textContent="対局終了";
+    $("detail").textContent="旧形式の保存棋譜です。";
+  }
+}
 }
 function setStep(n){step=Math.max(0,Math.min(states.length-1,n));draw();}
 function togglePlay(){if(timer!==null){stop();return;}if(step>=states.length-1)setStep(0);$("playBtn").textContent="⏸ 一時停止";timer=setInterval(()=>{if(step>=states.length-1){stop();return;}setStep(step+1);},700);}
 async function init(){
  try{const r=await fetch("./replays/latest.json",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();games=data.games;
   $("gameSelect").innerHTML="";
-  games.forEach((g,i)=>{const opt=document.createElement("option");opt.value=i;opt.textContent="対局 "+(i+1)+"（"+(g.swap?"後手がON":"先手がON")+"）";$("gameSelect").append(opt);});
+  games.forEach((g,i)=>{const opt=document.createElement("option");opt.value=i;opt.textContent="対局 "+(i+1)+(g.candidateSeat?"（候補AI："+(g.candidateSeat==="second"?"後手":"先手")+"）":"（旧形式）");$("gameSelect").append(opt);});
   $("gameSelect").addEventListener("change",()=>{stop();currentGame=Number($("gameSelect").value);states=buildStates(games[currentGame]);setStep(0);});
   $("firstBtn").onclick=()=>{stop();setStep(0)};$("prevBtn").onclick=()=>{stop();setStep(step-1)};$("nextBtn").onclick=()=>{stop();setStep(step+1)};$("lastBtn").onclick=()=>{stop();setStep(states.length-1)};$("playBtn").onclick=togglePlay;$("moveRange").oninput=e=>{stop();setStep(Number(e.target.value));};
   states=buildStates(games[0]);setStep(0);
