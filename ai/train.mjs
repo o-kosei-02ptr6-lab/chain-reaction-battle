@@ -12,6 +12,7 @@ const trainingRounds=22,seedsPerRound=8,validationGamesPerSeat=200;
 const checkpointExists=fs.existsSync(checkpointPath);
 let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
 if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
+let diagnosticGames=checkpoint?.diagnosticGames??[];
 
 function persistCheckpoint(data){
   // Keep checkpoints on the runner; the workflow uploads them as an artifact.
@@ -58,7 +59,11 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
     if(swap){secondScore+=candidateScore;rawSecondScore+=rawCandidateScore;}
     else{firstScore+=candidateScore;rawFirstScore+=rawCandidateScore;}
     outcomes.push(candidateScore);seedScores.push(candidateScore);seedRawScores.push(rawCandidateScore);
-    if(si<3) diagnosticGames.push({seed:seedValue,candidateSeat:swap?"second":"first",score:rawCandidateScore,draw:r.draw,plies:r.plies,finalAdvantageCandidate:swap?r.finalAdvantageB:r.finalAdvantageA,moves:r.moves??[]});
+    if(si<3 && Array.isArray(r.moves) && r.moves.length){
+      const replayStart=r.moves[0].before;
+      const replayMoves=r.moves.map(m=>Number(m.cell).toString(36)).join('');
+      diagnosticGames.push({seed:seedValue,candidateSeat:swap?"second":"first",swap,score:rawCandidateScore,candidateScore,draw:r.draw,plies:r.plies,finalAdvantageCandidate:swap?r.finalAdvantageB:r.finalAdvantageA,start:replayStart,moves:replayMoves});
+    }
     if(rawCandidateScore===1)wins++;else if(rawCandidateScore===0)losses++;else draws++;
   }
   pairedScores.push((seedScores[0]+seedScores[1])/2);
