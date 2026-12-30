@@ -30,6 +30,35 @@ test('孤立は敵との隣接ではなく味方との隣接数で判定する',
   assert.ok(isolated < connected);
 });
 
+
+test('相手の即時分裂にさらされた自軍マスほど損失リスクが高くなる', () => {
+  const safe=emptyBoard();
+  safe[14]={v:1,o:0};
+  safe[15]={v:1,o:1};
+  const exposed=emptyBoard();
+  exposed[14]={v:1,o:0};
+  exposed[15]={v:3,o:1};
+  assert.ok(features(stateWith(exposed),0)[8] < features(stateWith(safe),0)[8]);
+});
+
+test('相手の即時除去可能性は、隣接する自軍レベル3マスがあると上がる', () => {
+  const threatened=emptyBoard();
+  threatened[14]={v:3,o:0};
+  threatened[15]={v:2,o:1};
+  const remote=emptyBoard();
+  remote[14]={v:1,o:0};
+  remote[15]={v:2,o:1};
+  assert.ok(features(stateWith(threatened),0)[7] > features(stateWith(remote),0)[7]);
+});
+
+test('相手除去の脅威と勝利までの距離は別の情報を表す', () => {
+  const board=emptyBoard();
+  board[14]={v:3,o:0};
+  board[15]={v:2,o:1};
+  const f=features(stateWith(board),0);
+  assert.notEqual(f[7],f[9]);
+});
+
 test('通常分裂は上下左右1マスだけに加算する', () => {
   const s = stateWith(emptyBoard());
   s.board[14] = { v: 4, o: 0 };

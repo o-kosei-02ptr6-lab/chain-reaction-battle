@@ -49,23 +49,42 @@ export function move(s,i,p,w=DEFAULT_WEIGHTS){
 export function features(s,p){
   const me=s.board.filter(c=>c.o===p),opp=s.board.filter(c=>c.o===1-p);
   const cnt=me.length,oc=opp.length,energy=me.reduce((a,c)=>a+c.v,0);
-  let threat=0,exposure=0,isolation=0,mobility=0,lossRisk=0;
+  let threat=0,exposure=0,isolation=0,mobility=0,lossRisk=0,eliminationThreat=0;
+  const orthogonal=i=>{
+    const r=Math.floor(i/s.n),c=i%s.n,out=[];
+    for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+      const y=r+dr,x=c+dc;
+      if(y>=0&&x>=0&&y<s.n&&x<s.n)out.push(y*s.n+x);
+    }
+    return out;
+  };
   for(let i=0;i<s.board.length;i++){
     const b=s.board[i];if(b.o!==p)continue;
+    const ns=orthogonal(i);
+    const enemy=ns.filter(j=>s.board[j].o===1-p);
+    const friendly=ns.filter(j=>s.board[j].o===p);
+    const enemyAdj=enemy.length;
     if(b.v===3)threat+=2.8;else if(b.v===2)threat+=.8;
-    const r=Math.floor(i/s.n),c=i%s.n,ns=[];
-    for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
-      const y=r+dr,x=c+dc;if(y>=0&&x>=0&&y<s.n&&x<s.n)ns.push(y*s.n+x);
-    }
-    const enemyAdj=ns.filter(j=>s.board[j].o===1-p).length;
-    const friendlyAdj=ns.filter(j=>s.board[j].o===p).length;
     threat+=enemyAdj*.16;
     exposure+=enemyAdj*(b.v>=3?2:b.v===2?1:.35);
-    if(cnt>1&&friendlyAdj===0)isolation++;
-    if(b.v<3)mobility++;
-    lossRisk+=enemyAdj*(b.v>=3?1.5:b.v===2?.5:.1);
+    if(cnt>1&&friendly.length===0)isolation++;
+    // Safe action diversity: a low-level cell with no adjacent enemy is a
+    // less forced option; exposed cells contribute only a quarter.
+    if(b.v<3)mobility+=enemyAdj===0?1:.25;
+    // Loss risk is driven by enemy cells that can split immediately,
+    // rather than merely by the number of adjacent enemy cells.
+    const immediateEnemyThreats=enemy.filter(j=>s.board[j].v===3).length;
+    lossRisk+=immediateEnemyThreats*(b.v>=3?2.5:b.v===2?1.4:.8);
   }
-  const elim=oc===0?1:1/(1+oc),distance=1/Math.max(1,oc);
+  // A level-3 friendly cell can immediately convert adjacent enemy cells
+  // when it splits. Count distinct targets, not attackers, to avoid double-counting.
+  for(let i=0;i<s.board.length;i++){
+    const b=s.board[i];if(b.o!==1-p)continue;
+    const attackers=orthogonal(i).filter(j=>s.board[j].o===p&&s.board[j].v===3).length;
+    if(attackers>0)eliminationThreat+=Math.min(1,attackers*.5)*(b.v>=2?1.25:1);
+  }
+  const elim=eliminationThreat;
+  const distance=1/(1+oc);
   return [cnt,energy,threat,s.ammo?.[p]??0,mobility,-exposure,-isolation,elim,-lossRisk,distance];
 }
 export function evaluatePosition(s,p,w=DEFAULT_WEIGHTS){return evalScore(s,p,w)}
@@ -257,11 +276,21 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
 }
 function paired(runMatch,candidate,baseline,seeds){
   let score=0,games=0,plies=0,decisive=0;
-  for(const seed of seeds)for(const swap of [false,true]){
-    const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
-    score+=r.draw?(swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA):(swap?r.scoreB:r.scoreA);games++;plies+=r.plies;decisive+=Number(!r.draw);
+  const pairedScores=[];
+  for(const seed of seeds){
+    let pairScore=0;
+    for(const swap of [false,true]){
+      const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
+      const candidateScore=r.draw?(swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA):(swap?r.scoreB:r.scoreA);
+      score+=candidateScore;pairScore+=candidateScore;games++;plies+=r.plies;decisive+=Number(!r.draw);
+    }
+    pairedScores.push(pairScore/2);
   }
-  return {winScore:score/games,games,averagePlies:plies/games,decisive};
+  const winScore=score/games;
+  const variance=pairedScores.reduce((sum,x)=>sum+(x-winScore)**2,0)/Math.max(1,pairedScores.length-1);
+  const standardError=Math.sqrt(variance/Math.max(1,pairedScores.length));
+  return {winScore,games,averagePlies:plies/games,decisive,pairedScores,standardError,
+    lower95:Math.max(0,winScore-1.96*standardError),upper95:Math.min(1,winScore+1.96*standardError)};
 }
 export function runMatch({weightsA,weightsB,seed,swap=false,jobs=['none','none'],maxPly=240,searchOptions={},searchOptionsA=searchOptions,searchOptionsB=searchOptions,recordMoves=false}){
   return play(seed,weightsA,weightsB,jobs,maxPly,searchOptionsA,searchOptionsB,recordMoves);
@@ -330,9 +359,9 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     for(const k of KEYS)proposal[k]=clamp(champion[k]+(.12/Math.sqrt(r+1))*(diff/.24)*d[k],...BOUNDS[k]);
     const confirmSeeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
     const confirm=paired(x=>runMatch({...x,jobs}),proposal,champion,confirmSeeds);
-    const adopted=confirm.winScore>=.515;
+    const adopted=confirm.winScore>=.53&&confirm.lower95>.48;
     if(adopted){champion=proposal;accepted++}
-    history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
+    history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,confirmationLower95:confirm.lower95,confirmationUpper95:confirm.upper95,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
     onRound?.({completedRounds:r+1,champion:{...champion},accepted,history:[...history]});
   }
   return {weights:champion,accepted,attempted:rounds,history,jobs};
