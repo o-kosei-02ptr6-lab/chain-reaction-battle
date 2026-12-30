@@ -51,6 +51,15 @@ test('相手の即時除去可能性は、隣接する自軍レベル3マスが�
   assert.ok(features(stateWith(threatened),0)[7] > features(stateWith(remote),0)[7]);
 });
 
+test('機動力はレベル3の即時分裂可能マスも合法手として数える', () => {
+  const board=emptyBoard();
+  board[14]={v:1,o:0};
+  const low=features(stateWith(board),0)[4];
+  board[14]={v:3,o:0};
+  const ready=features(stateWith(board),0)[4];
+  assert.equal(ready,low);
+});
+
 test('相手除去の脅威と勝利までの距離は別の情報を表す', () => {
   const board=emptyBoard();
   board[14]={v:3,o:0};
