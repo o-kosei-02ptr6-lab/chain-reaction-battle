@@ -1,4 +1,5 @@
 name: AI weight training
+# Re-trigger training after the rule-audit fixture correction.
 
 on:
   workflow_dispatch:
