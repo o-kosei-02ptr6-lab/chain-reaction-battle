@@ -12,7 +12,7 @@ function emptyBoard() {
 test('危険度特徴は増えるほど評価を下げる符号になる', () => {
   const board = emptyBoard();
   board[14] = { v: 3, o: 0 };
-  board[15] = { v: 1, o: 1 };
+  board[15] = { v: 3, o: 1 };
   const f = features(stateWith(board), 0);
   assert.ok(f[5] < 0);
   assert.ok(f[8] < 0);
