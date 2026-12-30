@@ -68,9 +68,9 @@ export function features(s,p){
     threat+=enemyAdj*.16;
     exposure+=enemyAdj*(b.v>=3?2:b.v===2?1:.35);
     if(cnt>1&&friendly.length===0)isolation++;
-    // Safe action diversity: a low-level cell with no adjacent enemy is a
-    // less forced option; exposed cells contribute only a quarter.
-    if(b.v<3)mobility+=enemyAdj===0?1:.25;
+    // Every owned cell is a legal action, including level-3 cells that
+    // can trigger a split immediately. Exposed actions remain discounted.
+    mobility+=enemyAdj===0?1:.25;
     // Loss risk is driven by enemy cells that can split immediately,
     // rather than merely by the number of adjacent enemy cells.
     const immediateEnemyThreats=enemy.filter(j=>s.board[j].v===3).length;
@@ -359,7 +359,9 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     for(const k of KEYS)proposal[k]=clamp(champion[k]+(.12/Math.sqrt(r+1))*(diff/.24)*d[k],...BOUNDS[k]);
     const confirmSeeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
     const confirm=paired(x=>runMatch({...x,jobs}),proposal,champion,confirmSeeds);
-    const adopted=confirm.winScore>=.53&&confirm.lower95>.48;
+    // Match the final adoption standard: a strong score and a paired
+    // lower confidence bound above 50%, rather than accepting noisy gains.
+    const adopted=confirm.winScore>=.55&&confirm.lower95>.50;
     if(adopted){champion=proposal;accepted++}
     history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,confirmationLower95:confirm.lower95,confirmationUpper95:confirm.upper95,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
     onRound?.({completedRounds:r+1,champion:{...champion},accepted,history:[...history]});
