@@ -1,4 +1,5 @@
 /* Two-player prototype tuner. All state transitions delegate to the shared rule engine. */
+import { policyPreference, recordPolicyGame } from './policy.mjs';
 import {
   createGame, livingPlayers, isBombSplit, resolveBoard, sniperPower,
   playMove, legalShotTargets, playSniperShot, retainSniperShot
