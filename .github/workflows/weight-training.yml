@@ -56,6 +56,7 @@ jobs:
           path: .training-checkpoint.json
           if-no-files-found: ignore
           retention-days: 30
+          include-hidden-files: true
       - name: Upload training report
         uses: actions/upload-artifact@v4
         with:
