@@ -18,6 +18,15 @@ let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8'
 if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
 let diagnosticGames=checkpoint?.diagnosticGames??[];
 
+// Older validation-phase checkpoints may predate outcome-trained move policy.
+// Such checkpoints cannot be treated as completed policy training: restart the
+// tuning phase with the same seed so every sampled move receives an outcome.
+if(checkpoint?.phase==='validation' &&
+   (!checkpoint.tuned?.policyStats || Object.keys(checkpoint.tuned.policyStats).length===0)){
+  checkpoint=null;
+  diagnosticGames=[];
+}
+
 function persistCheckpoint(data){
   // Keep checkpoints on the runner; the workflow uploads them as an artifact.
   // Never commit/push checkpoint files, which generated unwanted GitHub emails.
