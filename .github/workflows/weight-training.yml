@@ -8,6 +8,7 @@ on:
     paths:
       - 'ai/train.mjs'
       - 'ai/autotune.mjs'
+      - 'ai/policy.mjs'
       - '.github/workflows/weight-training.yml'
 
 permissions:
