@@ -17,6 +17,7 @@ const checkpointExists=fs.existsSync(checkpointPath);
 let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
 if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
 let diagnosticGames=checkpoint?.diagnosticGames??[];
+let restartLegacyPolicyCheckpoint=false;
 
 // Older validation-phase checkpoints may predate outcome-trained move policy.
 // Such checkpoints cannot be treated as completed policy training: restart the
@@ -25,6 +26,7 @@ if(checkpoint?.phase==='validation' &&
    (!checkpoint.tuned?.policyStats || Object.keys(checkpoint.tuned.policyStats).length===0)){
   checkpoint=null;
   diagnosticGames=[];
+  restartLegacyPolicyCheckpoint=true;
 }
 
 function persistCheckpoint(data){
@@ -47,7 +49,7 @@ if(checkpoint?.phase==='validation'){
     firstScore:0,secondScore:0,rawScore:0,rawFirstScore:0,rawSecondScore:0,
     totalPlies:0,decisive:0,outcomes:[],pairedScores:[],pairedRawScores:[]};
   const old=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
-  if(old?.phase==='validation') checkpoint=old;
+  if(old?.phase==='validation' && !restartLegacyPolicyCheckpoint) checkpoint=old;
   else persistCheckpoint(checkpoint);
 }
 const seedSet=new Set(checkpoint.validationSeeds??[]);
