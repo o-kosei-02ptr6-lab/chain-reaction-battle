@@ -8,7 +8,7 @@ const previous=JSON.parse(fs.readFileSync(weightsPath,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
 const trainingSeed=randomBytes(4).readUInt32LE(0)||1;
-const trainingRounds=30,seedsPerRound=8,validationGamesPerSeat=200;
+const trainingRounds=30,seedsPerRound=1,validationGamesPerSeat=200;
 const checkpointExists=fs.existsSync(checkpointPath);
 let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
 if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
@@ -68,7 +68,7 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
   }
   pairedScores.push((seedScores[0]+seedScores[1])/2);
   pairedRawScores.push((seedRawScores[0]+seedRawScores[1])/2);
-  if((si+1)%10===0 || si+1===validationSeeds.length || si<3){
+  if(true){
     persistCheckpoint({version:1,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores,diagnosticGames});
   }
 }
