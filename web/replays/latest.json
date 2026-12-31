@@ -1,7 +1,7 @@
 {
   "format": "chain-reaction-replay",
-  "generatedAt": "2026-12-29T15:09:47.099Z",
-  "runId": "52489479355",
+  "generatedAt": "2026-12-31T04:50:12.886Z",
+  "runId": "52891014458",
   "games": [
     {
       "swap": false,
@@ -80,6 +80,72 @@
       "scoreEnabled": 1,
       "start": "000000000200002020000200006000060600",
       "moves": "9q9q9qlxlxlw3x3rkpmpmvmq3vkwsjgxfrej9y9klxfqdqexnq8p7kgi7q9qai8o3ckrdpnxkd9dnq473ilxrdkc1pmo8u8w0u4wjxyxzo4ceiqd6ied8jgurigu6w0jcjqc2c7"
+    },
+    {
+      "seed": 4045243258,
+      "swap": false,
+      "candidateSeat": "first",
+      "candidateScore": 1,
+      "draw": false,
+      "plies": 49,
+      "scoreEnabled": 1,
+      "start": "000060000206002020000200000000000000",
+      "moves": "e4e49b9bg4gae38385l3g7l2l3e7d7e67176m6967c8d8c7ij"
+    },
+    {
+      "seed": 4045243258,
+      "swap": true,
+      "candidateSeat": "second",
+      "candidateScore": 0,
+      "draw": false,
+      "plies": 49,
+      "scoreEnabled": 1,
+      "start": "000060000206002020000200000000000000",
+      "moves": "e4e49b9bg4gae38385l3g7l2l3e7d7e67176m6967c8d8c7ij"
+    },
+    {
+      "seed": 2715847133,
+      "swap": false,
+      "candidateSeat": "first",
+      "candidateScore": 0,
+      "draw": false,
+      "plies": 32,
+      "scoreEnabled": 1,
+      "start": "000000600000060000600000020000200000",
+      "moves": "pdp6u6uduivdoipiqpvjuiuivkw6vquo"
+    },
+    {
+      "seed": 2715847133,
+      "swap": true,
+      "candidateSeat": "second",
+      "candidateScore": 0.2758993227299523,
+      "draw": true,
+      "plies": 180,
+      "scoreEnabled": 1,
+      "start": "000000600000060000600000020000200000",
+      "moves": "pdp6u6u6pdo7qdqco7veqer8rerkokiqsdo0s0x1s8iqe0kiqpl1qvf798yvk8p7vuw0ldq2mdedg7o2o3idqerda8sju4r4n2wcpdj3qapbc0o0q9xiomyb73ea6nzh6btbrk1qsk3d3i2q0qsv8ylyls3sq9sej9l7j6m6tuocjik8f3n0"
+    },
+    {
+      "seed": 392271524,
+      "swap": false,
+      "candidateSeat": "first",
+      "candidateScore": 0.2500617616873826,
+      "draw": true,
+      "plies": 180,
+      "scoreEnabled": 1,
+      "start": "000006000060002006020200002000000000",
+      "moves": "jaeae5e58584j4d48g9bd4747g7gehkf9h3484352aq515758hdhp4pnqmjnln1gagltl4356tm4647hl4nhc31bab24q59bmae3r2ln62d49484141363e49adgja259g4l4kzn3hxs4lv96f7kitup8kcqor1q2aimowuquh0r1b2g2a1v"
+    },
+    {
+      "seed": 392271524,
+      "swap": true,
+      "candidateSeat": "second",
+      "candidateScore": 0.25005710245441376,
+      "draw": true,
+      "plies": 180,
+      "scoreEnabled": 1,
+      "start": "000006000060002006020200002000000000",
+      "moves": "jaeaj5e5eafhfb8h8484747473f4gh9hfnlhdgln9h8g5sqn7senptpspy1y1mky3x6swx3x2jlid7172i0xso6ive2jr8ad1lsixl4ouv6oxj6oteymhwnjriljrj0v3wqcqj1p6r8nbl8m8sph8sebxsjb3x0s8t3mgmot4rarwm5ldtxy"
     }
   ]
-}
+}\n
