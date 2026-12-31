@@ -105,7 +105,7 @@ function orderedMoves(s,p,w,budget=null,preferredMove=null){
   // A node limit must never silently exclude moves based on board index.
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
     const next=move(s,i,p,w).state;
-    out.push({i,next,order:positionScore(next,p,w)});
+    out.push({i,next,order:positionScore(next,p,w)+policyPreference(s.board,s.n,i,p)*0.2});
   }
   out.sort((a,b)=>{
     const ah=budget?.history.get(p+':'+a.i)??0,bh=budget?.history.get(p+':'+b.i)??0;
@@ -274,13 +274,13 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
     finalAdvantageA,finalAdvantageB,positionScale,plies:s.ply,
     draw:!s.gameOver||s.draw||a.length!==1,metrics,...(moveLog?{moves:moveLog}: {})};
 }
-function paired(runMatch,candidate,baseline,seeds){
+function paired(runMatch,candidate,baseline,seeds,onGame=null){
   let score=0,games=0,plies=0,decisive=0;
   const pairedScores=[];
   for(const seed of seeds){
     let pairScore=0;
     for(const swap of [false,true]){
-      const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800}});
+      const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800},recordMoves:!!onGame});\n      if(onGame)onGame(r);
       const candidateScore=r.draw?(swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA):(swap?r.scoreB:r.scoreA);
       score+=candidateScore;pairScore+=candidateScore;games++;plies+=r.plies;decisive+=Number(!r.draw);
     }
@@ -342,9 +342,9 @@ export function benchmarkSearch({seeds=[11,23,47,89,131,173,211,257,307,359],wei
   };
 }
 
-export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFAULT_WEIGHTS,jobs=['none','none'],resume=null,onRound=null}={}) {
+export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFAULT_WEIGHTS,jobs=['none','none'],resume=null,onRound=null,initialPolicy={}}={}) {
   let champion={...(resume?.champion??initialWeights)};
-  const random=rng32(seed),history=[...(resume?.history??[])];
+  const random=rng32(seed),history=[...(resume?.history??[])],policyStats={...(resume?.policyStats??initialPolicy)};
   let accepted=resume?.accepted??0;
   const completed=resume?.completedRounds??0;
   // Each completed round consumes 10 direction values, seedsPerRound proposal seeds,
@@ -354,17 +354,17 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     const d=Object.fromEntries(KEYS.map(k=>[k,random()<.5?-1:1])),plus={},minus={};
     for(const k of KEYS){const step=.12*Math.max(.25,Math.abs(champion[k]));plus[k]=clamp(champion[k]+step*d[k],...BOUNDS[k]);minus[k]=clamp(champion[k]-step*d[k],...BOUNDS[k])}
     const seeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
-    const a=paired(x=>runMatch({...x,jobs}),plus,champion,seeds),b=paired(x=>runMatch({...x,jobs}),minus,champion,seeds);
+    const collect=r=>recordPolicyGame(policyStats,r.moves,6,r.scoreA);\n    const a=paired(x=>runMatch({...x,jobs}),plus,champion,seeds,collect),b=paired(x=>runMatch({...x,jobs}),minus,champion,seeds,collect);
     const diff=a.winScore-b.winScore,proposal={};
     for(const k of KEYS)proposal[k]=clamp(champion[k]+(.12/Math.sqrt(r+1))*(diff/.24)*d[k],...BOUNDS[k]);
     const confirmSeeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
-    const confirm=paired(x=>runMatch({...x,jobs}),proposal,champion,confirmSeeds);
+    const confirm=paired(x=>runMatch({...x,jobs}),proposal,champion,confirmSeeds,collect);
     // Match the final adoption standard: a strong score and a paired
     // lower confidence bound above 50%, rather than accepting noisy gains.
     const adopted=confirm.winScore>=.55&&confirm.lower95>.50;
     if(adopted){champion=proposal;accepted++}
     history.push({round:r+1,adopted,plusScore:a.winScore,minusScore:b.winScore,gradientSignal:diff,confirmationScore:confirm.winScore,confirmationLower95:confirm.lower95,confirmationUpper95:confirm.upper95,games:a.games+b.games+confirm.games,averagePlies:confirm.averagePlies,weights:{...champion}});
-    onRound?.({completedRounds:r+1,champion:{...champion},accepted,history:[...history]});
+    onRound?.({completedRounds:r+1,champion:{...champion},accepted,history:[...history],policyStats});
   }
-  return {weights:champion,accepted,attempted:rounds,history,jobs};
+  return {weights:champion,accepted,attempted:rounds,history,jobs,policyStats};
 }
