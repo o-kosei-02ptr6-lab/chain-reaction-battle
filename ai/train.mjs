@@ -100,7 +100,7 @@ fs.writeFileSync(replayPath,JSON.stringify({
   generatedAt:report.generatedAt,
   runId:process.env.GITHUB_RUN_ID??null,
   games:[...(previousReplay.games??[]),...newReplayGames].slice(-20)
-},null,2)+'\\n');
+},null,2)+'\n');
 
 if(adopted){const updated={...previous,weights:finalWeights,accepted:(previous.accepted??0)+tuned.accepted,attempted:(previous.attempted??0)+tuned.attempted,history:[...(previous.history??[]),...tuned.history].slice(-100),lastTraining:{generatedAt:report.generatedAt,validationScore,rawWinScore:rawValidationScore,validationGames,confidence95,rawConfidence95,seatScores,rawSeatScores,baselineSeatScores}};fs.writeFileSync(weightsPath,JSON.stringify(updated,null,2)+'\n');}
 console.log(JSON.stringify({trainingGames,acceptedRounds:tuned.accepted,validation:report.validation,adopted,elapsedMs:report.elapsedMs},null,2));
