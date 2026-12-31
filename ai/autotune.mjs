@@ -281,7 +281,8 @@ function paired(runMatch,candidate,baseline,seeds,onGame=null){
   for(const seed of seeds){
     let pairScore=0;
     for(const swap of [false,true]){
-      const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800},recordMoves:!!onGame});\n      if(onGame)onGame(r);
+      const r=runMatch({weightsA:swap?baseline:candidate,weightsB:swap?candidate:baseline,seed,swap,maxPly:180,searchOptions:{depth:4,nodeLimit:1800},recordMoves:!!onGame});
+      if(onGame)onGame(r);
       const candidateScore=r.draw?(swap?r.drawAdjustedScoreB:r.drawAdjustedScoreA):(swap?r.scoreB:r.scoreA);
       score+=candidateScore;pairScore+=candidateScore;games++;plies+=r.plies;decisive+=Number(!r.draw);
     }
@@ -355,7 +356,8 @@ export function tune({rounds=8,seedsPerRound=6,seed=20261222,initialWeights=DEFA
     const d=Object.fromEntries(KEYS.map(k=>[k,random()<.5?-1:1])),plus={},minus={};
     for(const k of KEYS){const step=.12*Math.max(.25,Math.abs(champion[k]));plus[k]=clamp(champion[k]+step*d[k],...BOUNDS[k]);minus[k]=clamp(champion[k]-step*d[k],...BOUNDS[k])}
     const seeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
-    const collect=r=>recordPolicyGame(policyStats,r.moves,6,r.scoreA);\n    const a=paired(x=>runMatch({...x,jobs}),plus,champion,seeds,collect),b=paired(x=>runMatch({...x,jobs}),minus,champion,seeds,collect);
+    const collect=r=>recordPolicyGame(policyStats,r.moves,6,r.scoreA);
+    const a=paired(x=>runMatch({...x,jobs}),plus,champion,seeds,collect),b=paired(x=>runMatch({...x,jobs}),minus,champion,seeds,collect);
     const diff=a.winScore-b.winScore,proposal={};
     for(const k of KEYS)proposal[k]=clamp(champion[k]+(.12/Math.sqrt(r+1))*(diff/.24)*d[k],...BOUNDS[k]);
     const confirmSeeds=Array.from({length:seedsPerRound},()=>Math.floor(random()*0x7fffffff));
