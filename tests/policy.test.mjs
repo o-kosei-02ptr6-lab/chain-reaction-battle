@@ -17,7 +17,7 @@ test('learned move policy returns a positive preference for a repeatedly success
   const board=Array.from({length:36},()=>({o:-1,v:0}));
   board[14]={o:0,v:1}; board[15]={o:1,v:3};
   const pattern=movePattern(board,6,14,0);
-  setLearnedPolicy({'p:'+pattern:{wins:8,draws:0,losses:0}});
+  setLearnedPolicy({['p:'+pattern]:{wins:8,draws:0,losses:0}});
   assert.ok(policyPreference(board,6,14,0)>0);
   setLearnedPolicy({});
 });
