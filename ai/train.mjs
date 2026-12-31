@@ -31,7 +31,7 @@ if(checkpoint?.phase==='validation'){
   tuned=tune({
     rounds:trainingRounds,seedsPerRound,seed,initialWeights:baseline,
     resume:checkpoint?.phase==='tuning'?checkpoint:null,initialPolicy,
-    onRound:progress=>persistCheckpoint({version:1,phase:'tuning',trainingSeed:seed,...progress})
+    onRound:progress=>{setLearnedPolicy(progress.policyStats);persistCheckpoint({version:1,phase:'tuning',trainingSeed:seed,...progress})}
   });
   checkpoint={version:1,phase:'validation',trainingSeed:seed,tuned,
     validationSeeds:[],completedValidationSeeds:0,score:0,wins:0,losses:0,draws:0,
