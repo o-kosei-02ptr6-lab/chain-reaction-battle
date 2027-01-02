@@ -217,13 +217,14 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
     let iterationBest=best,iterationScore=-Infinity,alpha=-Infinity,complete=true;
     for(const candidate of moves){
       if(budget.nodes>=budget.limit){complete=false;break}
-      const result=search(candidate.next,p,w,currentDepth-1,alpha,Infinity,budget,1);
+      const policyBonus=(candidate.policy??0)*POLICY_MOVE_BONUS;
+      const result=search(candidate.next,p,w,currentDepth-1,alpha-policyBonus,Infinity,budget,1);
       if(!result.complete){complete=false;break}
-      const adjustedValue=result.value+(candidate.policy??0)*POLICY_MOVE_BONUS;
+      const adjustedValue=result.value+policyBonus;
       if(adjustedValue>iterationScore||(adjustedValue===iterationScore&&candidate.i<iterationBest)){
         iterationScore=adjustedValue;iterationBest=candidate.i;
       }
-      alpha=Math.max(alpha,result.value);
+      alpha=Math.max(alpha,adjustedValue);
     }
     if(!complete)break;
     best=iterationBest;completedScore=iterationScore;completedDepth=currentDepth;
