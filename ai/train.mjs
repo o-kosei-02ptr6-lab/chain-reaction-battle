@@ -12,11 +12,11 @@ const previous=JSON.parse(fs.readFileSync(weightsPath,'utf8'));
 const baseline={...previous.weights};
 const started=Date.now();
 const trainingSeed=randomBytes(4).readUInt32LE(0)||1;
-const trainingRounds=30,seedsPerRound=2,validationGamesPerSeat=200;
+const trainingRounds=30,seedsPerRound=6,validationGamesPerSeat=200;
 const checkpointExists=fs.existsSync(checkpointPath);
 let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
 let restartLegacyPolicyCheckpoint=false;
-if(checkpoint && (checkpoint.version!==2 || checkpoint.trainingSeed==null)){
+if(checkpoint && (checkpoint.version!==3 || checkpoint.trainingSeed==null)){
   // A policy schema change requires fresh move-outcome sampling. Old checkpoints
   // contain completed rounds without transition-pattern observations.
   checkpoint=null;
@@ -47,9 +47,9 @@ if(checkpoint?.phase==='validation'){
   tuned=tune({
     rounds:trainingRounds,seedsPerRound,seed,initialWeights:baseline,
     resume:checkpoint?.phase==='tuning'?checkpoint:null,initialPolicy,
-    onRound:progress=>{setLearnedPolicy(progress.policyStats);persistCheckpoint({version:2,phase:'tuning',trainingSeed:seed,...progress})}
+    onRound:progress=>{setLearnedPolicy(progress.policyStats);persistCheckpoint({version:3,phase:'tuning',trainingSeed:seed,...progress})}
   });
-  checkpoint={version:2,phase:'validation',trainingSeed:seed,tuned,
+  checkpoint={version:3,phase:'validation',trainingSeed:seed,tuned,
     validationSeeds:[],completedValidationSeeds:0,score:0,wins:0,losses:0,draws:0,
     firstScore:0,secondScore:0,rawScore:0,rawFirstScore:0,rawSecondScore:0,
     totalPlies:0,decisive:0,outcomes:[],pairedScores:[],pairedRawScores:[]};
@@ -88,7 +88,7 @@ for(let si=checkpoint.completedValidationSeeds??0;si<validationSeeds.length;si++
   }
   pairedScores.push((seedScores[0]+seedScores[1])/2);
   pairedRawScores.push((seedRawScores[0]+seedRawScores[1])/2);
-  persistCheckpoint({version:1,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores,diagnosticGames});
+  persistCheckpoint({version:3,phase:'validation',trainingSeed:seed,tuned,validationSeeds,completedValidationSeeds:si+1,score,wins,losses,draws,firstScore,secondScore,rawScore,rawFirstScore,rawSecondScore,totalPlies,decisive,outcomes,pairedScores,pairedRawScores,diagnosticGames});
 }
 const validationGames=outcomes.length,validationScore=score/validationGames;
 const pairedVariance=pairedScores.reduce((sum,x)=>sum+(x-validationScore)**2,0)/(pairedScores.length-1);
@@ -104,7 +104,7 @@ const rawSeatScores={first:rawFirstScore/validationSeeds.length,second:rawSecond
 const adopted=tuned.accepted>0&&validationScore>=.55&&confidence95.lower>.50&&rawValidationScore>=.50&&rawConfidence95.lower>.48&&seatScores.first>=.50&&seatScores.second>=.50;
 const finalWeights=adopted?tuned.weights:baseline;
 const trainingGames=tuned.history.reduce((n,h)=>n+h.games,0);
-const report={generatedAt:new Date().toISOString(),configuration:{rounds:trainingRounds,seedsPerRound,trainingSeed,tuningAcceptance:{minimumScore:0.55,pairedLower95Above:0.50},trainingMaxPly:180,trainingNodeLimit:1800,trainingGames,validationGames,validationSeeds:validationSeeds.length,validationSeedsList:validationSeeds,maxPly:180,nodeLimit:1800,seatSwapped:true,validationMethod:'fresh paired seeds; candidate and baseline swap seats; decisive outcomes score 1/0; draws score 0.5 plus bounded position adjustment 0.25*tanh(finalAdvantage/40); paired 95% CI',drawScoring:{enabled:true,formula:'0.5 + 0.25 * tanh(candidate-perspective finalAdvantage / 40)',maxAdjustment:0.25,decisiveResultsUnaffected:true}},previousWeights:baseline,proposedWeights:tuned.weights,acceptedRounds:tuned.accepted,attemptedRounds:tuned.attempted,validation:{games:validationGames,score:validationScore,rawWinScore:rawValidationScore,rawConfidence95,wins,losses,draws,seatScores,rawSeatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,adoptionThreshold:.55,requiredLowerBound:.50,drawScoring:{weight:0.25,positionScale:40}},adopted,finalWeights,history:tuned.history,policyLearning:{patterns:Object.keys(tuned.policyStats??initialPolicy).length,totalSamples:Object.values(tuned.policyStats??initialPolicy).reduce((n,x)=>n+x.wins+x.draws+x.losses,0),method:'3x3 local board-pattern action outcomes; learned win/draw/loss frequencies guide move ordering'},diagnostics:{sampleGames:diagnosticGames.length,recordedSeeds:3,description:'First three paired validation seeds with per-ply board states, selected cells, split waves and search stats.'},diagnosticGames,elapsedMs:Date.now()-started};
+const report={generatedAt:new Date().toISOString(),configuration:{rounds:trainingRounds,seedsPerRound,trainingSeed,tuningAcceptance:{minimumScore:0.55,pairedLower95Above:0.50},trainingMaxPly:180,trainingNodeLimit:1800,trainingGames,validationGames,validationSeeds:validationSeeds.length,validationSeedsList:validationSeeds,maxPly:180,nodeLimit:1800,seatSwapped:true,validationMethod:'fresh paired seeds; candidate and baseline swap seats; decisive outcomes score 1/0; draws score 0.5 plus bounded position adjustment 0.25*tanh(finalAdvantage/40); paired 95% CI',drawScoring:{enabled:true,formula:'0.5 + 0.25 * tanh(candidate-perspective finalAdvantage / 40)',maxAdjustment:0.25,decisiveResultsUnaffected:true}},previousWeights:baseline,proposedWeights:tuned.weights,acceptedRounds:tuned.accepted,attemptedRounds:tuned.attempted,validation:{games:validationGames,score:validationScore,rawWinScore:rawValidationScore,rawConfidence95,wins,losses,draws,seatScores,rawSeatScores,baselineSeatScores,averagePlies:totalPlies/validationGames,decisiveGames:decisive,drawRate:draws/validationGames,standardError,confidence95,adoptionThreshold:.55,requiredLowerBound:.50,drawScoring:{weight:0.25,positionScale:40}},adopted,finalWeights,history:tuned.history,policyLearning:{patterns:Object.keys(tuned.policyStats??initialPolicy).length,totalSamples:Object.values(tuned.policyStats??initialPolicy).reduce((n,x)=>n+x.wins+x.draws+x.losses,0),method:'3x3 local patterns + observed transition outcomes + counterfactual legal-alternative comparisons; policy learns action-level relative value and guides move ordering'},diagnostics:{sampleGames:diagnosticGames.length,recordedSeeds:3,description:'First three paired validation seeds with per-ply board states, selected cells, split waves and search stats.'},diagnosticGames,elapsedMs:Date.now()-started};
 
 fs.writeFileSync(policyPath,JSON.stringify(tuned.policyStats??initialPolicy,null,2)+'\n');
 fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/training-report.json',JSON.stringify(report,null,2));
