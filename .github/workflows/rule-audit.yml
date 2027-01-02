@@ -37,25 +37,27 @@ jobs:
           node --check /tmp/v10-module.mjs
       - name: Audit learned-policy integration in browser runtime
         run: |
+          node ai/integrate-browser-policy.mjs /tmp/policy-integration/web/index.html
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
-          import { gunzipSync } from 'node:zlib';
-          const html = gunzipSync(Buffer.from(readFileSync('web/v10.html.gz.b64', 'utf8').trim(), 'base64')).toString('utf8');
+          const html = readFileSync('/tmp/policy-integration/web/index.html', 'utf8');
           const open = '<script type="module">';
           const start = html.indexOf(open);
           const end = html.indexOf('</script>', start);
-          if (start < 0 || end < 0) throw new Error('v10 module script missing');
+          if (start < 0 || end < 0) throw new Error('Integrated v10 module script missing');
           const source = html.slice(start + open.length, end);
-          const terms = ['policy.json', 'policyPreference', 'setLearnedPolicy'];
-          const lines = terms.map(term => {
-            const i = source.indexOf(term);
-            const excerpt = i < 0 ? 'NOT_FOUND' : source.slice(Math.max(0, i - 180), Math.min(source.length, i + 260)).replace(/\\s+/g, ' ');
-            console.log('POLICY_AUDIT ' + term + ' ' + excerpt);
-            return term + ': ' + (i >= 0);
-          });
-          writeFileSync('/tmp/policy-runtime-audit.txt', lines.join('\n') + '\n');
+          const required = [
+            "from '../ai/policy.mjs'",
+            "new URL('../ai/policy.json', document.baseURI)",
+            'setLearnedPolicy(learnedPolicy)'
+          ];
+          for (const term of required) {
+            if (!source.includes(term)) throw new Error('Browser policy integration missing: ' + term);
+          }
+          writeFileSync('/tmp/policy-runtime-audit.txt', required.map(term => 'PASS ' + term).join('\n') + '\n');
           writeFileSync('/tmp/v10-module.mjs', source);
           NODE
+          node --check /tmp/v10-module.mjs
       - name: Upload browser policy integration audit
         uses: actions/upload-artifact@v4
         with:
