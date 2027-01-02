@@ -46,13 +46,17 @@ function preference(row) {
 }
 export function recordPolicyGame(stats,moves,n,scoreA) {
   for(const move of moves??[]) {
-    const board=decodeBoard(move.before),after=decodeBoard(move.after);
+    if(!Array.isArray(move.before) || !Number.isInteger(move.cell) || !Number.isInteger(move.player)) continue;
+    const board=decodeBoard(move.before);
     const score=move.player===0?scoreA:1-scoreA;
     addOutcome(stats,'p:'+movePattern(board,n,move.cell,move.player),score);
     addOutcome(stats,'s:'+n+':'+move.player+':'+move.before.join('')+':'+move.cell,score);
     // Learn the observed local consequence of this concrete action, including
     // the cascade depth. This is more specific than a static board-only weight.
-    addOutcome(stats,'t:'+transitionPattern(board,after,n,move.cell,move.player,move.splitWaves),score);
+    if(Array.isArray(move.after)) {
+      const after=decodeBoard(move.after);
+      addOutcome(stats,'t:'+transitionPattern(board,after,n,move.cell,move.player,move.splitWaves),score);
+    }
   }
 }
 export function policyPreference(board,n,index,player) {
