@@ -258,9 +258,19 @@ function play(seed,wA,wB,jobs=['none','none'],maxPly=240,searchOptionsA={},searc
     if(i===undefined)break;
     metrics[p].moves++;metrics[p].nodes+=stats.nodes??0;
     metrics[p].elapsedMs+=stats.elapsedMs??0;metrics[p].candidates+=stats.candidates??0;metrics[p].quiescenceNodes+=stats.quiescenceNodes??0;metrics[p].transpositionMoveOrders+=stats.transpositionMoveOrders??0;
-    const transition=move(s,i,p,p===0?wA:wB);
+    const chosenWeights=p===0?wA:wB;
+    const transition=move(s,i,p,chosenWeights);
+    let counterfactual=[],counterfactualPlayedValue=0;
+    if(moveLog){
+      const value=next=>evalScore(next,p,chosenWeights)-evalScore(next,1-p,chosenWeights);
+      counterfactualPlayedValue=value(transition.state);
+      for(let alt=0;alt<s.board.length;alt++)if(alt!==i&&s.board[alt].o===p){
+        const alternative=move(s,alt,p,chosenWeights).state;
+        counterfactual.push({cell:alt,value:value(alternative)});
+      }
+    }
     s=transition.state;
-    if(moveLog)moveLog.push({ply:s.ply,player:p,cell:i,before,after:encodeBoard(s.board),splitWaves:transition.res?.waves??0,explodedCells:transition.res?.total??0,search:{depth:stats.depth??0,nodes:stats.nodes??0,quiescenceNodes:stats.quiescenceNodes??0,elapsedMs:Math.round((stats.elapsedMs??0)*100)/100}});
+    if(moveLog)moveLog.push({ply:s.ply,player:p,cell:i,before,after:encodeBoard(s.board),splitWaves:transition.res?.waves??0,explodedCells:transition.res?.total??0,counterfactual,counterfactualPlayedValue,search:{depth:stats.depth??0,nodes:stats.nodes??0,quiescenceNodes:stats.quiescenceNodes??0,elapsedMs:Math.round((stats.elapsedMs??0)*100)/100}});
   }
   const a=alive(s);
   const scoreA=s.gameOver?(s.winner===0?1:s.winner===null?.5:0):.5;
