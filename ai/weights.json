@@ -1,0 +1,98 @@
+{
+  "weights": {
+    "material": 8,
+    "energy": 1.15,
+    "splitThreat": 1.4,
+    "ammo": 1.8,
+    "mobility": 0.45,
+    "exposureRisk": 1.35,
+    "isolationRisk": 0.8,
+    "opponentElimination": 2,
+    "ownColorLossRisk": 2,
+    "winDistance": 1
+  },
+  "accepted": 0,
+  "attempted": 4,
+  "history": [
+    {
+      "round": 1,
+      "adopted": false,
+      "confirmationScore": 0.3333333333333333,
+      "games": 18,
+      "averagePlies": 92.83333333333333,
+      "weights": {
+        "material": 8,
+        "energy": 1.15,
+        "splitThreat": 1.4,
+        "ammo": 1.8,
+        "mobility": 0.45,
+        "exposureRisk": 1.35,
+        "isolationRisk": 0.8,
+        "opponentElimination": 2,
+        "ownColorLossRisk": 2,
+        "winDistance": 1
+      }
+    },
+    {
+      "round": 2,
+      "adopted": false,
+      "confirmationScore": 0.5,
+      "games": 18,
+      "averagePlies": 90.66666666666667,
+      "weights": {
+        "material": 8,
+        "energy": 1.15,
+        "splitThreat": 1.4,
+        "ammo": 1.8,
+        "mobility": 0.45,
+        "exposureRisk": 1.35,
+        "isolationRisk": 0.8,
+        "opponentElimination": 2,
+        "ownColorLossRisk": 2,
+        "winDistance": 1
+      }
+    },
+    {
+      "round": 3,
+      "adopted": false,
+      "confirmationScore": 0.5,
+      "games": 18,
+      "averagePlies": 54.333333333333336,
+      "weights": {
+        "material": 8,
+        "energy": 1.15,
+        "splitThreat": 1.4,
+        "ammo": 1.8,
+        "mobility": 0.45,
+        "exposureRisk": 1.35,
+        "isolationRisk": 0.8,
+        "opponentElimination": 2,
+        "ownColorLossRisk": 2,
+        "winDistance": 1
+      }
+    },
+    {
+      "round": 4,
+      "adopted": false,
+      "confirmationScore": 0.5,
+      "games": 18,
+      "averagePlies": 41.666666666666664,
+      "weights": {
+        "material": 8,
+        "energy": 1.15,
+        "splitThreat": 1.4,
+        "ammo": 1.8,
+        "mobility": 0.45,
+        "exposureRisk": 1.35,
+        "isolationRisk": 0.8,
+        "opponentElimination": 2,
+        "ownColorLossRisk": 2,
+        "winDistance": 1
+      }
+    }
+  ],
+  "jobs": [
+    "none",
+    "none"
+  ]
+}

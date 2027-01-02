@@ -1,0 +1,91 @@
+name: AI weight training
+# Re-trigger training after the rule-audit fixture correction.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [setup/rule-audit-and-ai]
+    paths:
+      - 'ai/train.mjs'
+      - 'ai/autotune.mjs'
+      - 'ai/policy.mjs'
+      - '.github/workflows/weight-training.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: chain-reaction-weight-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: setup/rule-audit-and-ai
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Restore latest resumable checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/weight-training.yml/runs?branch=setup%2Frule-audit-and-ai&status=completed&per_page=50" --jq '.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber) and .conclusion != "success") | .id')
+          for run_id in $runs; do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$run_id/artifacts" --jq '[.artifacts[] | select(.name == "ai-training-checkpoint" and .expired == false)] | length')
+            if [ "$count" -gt 0 ]; then
+              echo "Restoring checkpoint artifact from run $run_id"
+              gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ai-training-checkpoint --dir .
+              break
+            fi
+          done
+      - name: Run tests
+        run: npm test
+      - name: Train and independently validate weights
+        run: node ai/train.mjs
+      - name: Upload resumable checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-training-checkpoint
+          path: .training-checkpoint.json
+          if-no-files-found: ignore
+          retention-days: 30
+          include-hidden-files: true
+      - name: Upload training report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-weight-training-report
+          path: artifacts/training-report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit adopted weights
+        run: |
+          if ! git diff --quiet -- ai/weights.json ai/policy.json web/replays/latest.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            mkdir -p /tmp/trained-output/ai /tmp/trained-output/web/replays
+            cp ai/weights.json /tmp/trained-output/ai/weights.json
+            cp ai/policy.json /tmp/trained-output/ai/policy.json
+            cp web/replays/latest.json /tmp/trained-output/web/replays/latest.json
+            git fetch origin setup/rule-audit-and-ai
+            git reset --hard origin/setup/rule-audit-and-ai
+            cp /tmp/trained-output/ai/weights.json ai/weights.json
+            cp /tmp/trained-output/ai/policy.json ai/policy.json
+            cp /tmp/trained-output/web/replays/latest.json web/replays/latest.json
+            if ! git diff --quiet -- ai/weights.json ai/policy.json web/replays/latest.json; then
+              git add ai/weights.json ai/policy.json web/replays/latest.json
+              git commit -m "Publish replayable validation games and validated weights"
+              git push -o notification=false origin HEAD:setup/rule-audit-and-ai
+            else
+              echo "Training outputs already match the current branch."
+            fi
+          else
+            echo "No replay data, learned policy, or validated weights changed."
+          fi

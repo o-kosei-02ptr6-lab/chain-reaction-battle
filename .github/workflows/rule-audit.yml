@@ -1,0 +1,99 @@
+name: Rule audit tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [setup/rule-audit-and-ai]
+    paths:
+      - 'web/**'
+      - 'ai/**'
+      - 'tests/**'
+      - '.github/workflows/rule-audit.yml'
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: chain-reaction-rule-audit-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax check
+        run: npm run check
+      - name: Browser module syntax check
+        run: node --input-type=module --check < <(sed -n '/<script type="module">/,/script>/p' web/index.html | sed '1d;$d')
+      - name: Restore and syntax-check original v10 module
+        run: |
+          node --input-type=module -e "import{readFileSync,writeFileSync}from'node:fs';import{gunzipSync}from'node:zlib';const b=readFileSync('web/v10.html.gz.b64','utf8').trim();const html=gunzipSync(Buffer.from(b,'base64')).toString('utf8');const m=html.match(/<script type=\"module\">([\\s\\S]*?)<\\/script>/);if(!m)throw Error('v10 module script missing');writeFileSync('/tmp/v10-module.mjs',m[1]);"
+          node --check /tmp/v10-module.mjs
+      - name: Audit learned-policy integration in browser runtime
+        run: |
+          node ai/integrate-browser-policy.mjs /tmp/policy-integration/web/index.html
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const html = readFileSync('/tmp/policy-integration/web/index.html', 'utf8');
+          const open = '<script type="module">';
+          const start = html.indexOf(open);
+          const end = html.indexOf('</script>', start);
+          if (start < 0 || end < 0) throw new Error('Integrated v10 module script missing');
+          const source = html.slice(start + open.length, end);
+          const required = [
+            "from '../ai/policy.mjs'",
+            "new URL('../ai/policy.json', document.baseURI)",
+            'setLearnedPolicy(learnedPolicy)'
+          ];
+          for (const term of required) {
+            if (!source.includes(term)) throw new Error('Browser policy integration missing: ' + term);
+          }
+          writeFileSync('/tmp/policy-runtime-audit.txt', required.map(term => 'PASS ' + term).join('\n') + '\n');
+          writeFileSync('/tmp/v10-module.mjs', source);
+          NODE
+          node --check /tmp/v10-module.mjs
+      - name: Upload browser policy integration audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-policy-integration-audit
+          path: |
+            /tmp/policy-runtime-audit.txt
+            /tmp/v10-module.mjs
+          if-no-files-found: error
+          retention-days: 14
+      - name: Run rule and AI tests
+        run: npm test
+      - name: Compare learned-policy and policy-free move selection
+        run: node tests/policy-runtime-ablation.mjs
+      - name: Upload learned-policy ablation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: learned-policy-ablation-report
+          path: artifacts/policy-runtime-ablation.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Run paired search benchmark
+        run: node ai/benchmark.mjs
+      - name: Run paired quiescence ablation
+        run: node ai/quiescence-ablation.mjs
+      - name: Run paired quiescence depth benchmark
+        run: node ai/quiescence-depth-benchmark.mjs
+      - name: Run paired transposition move-order benchmark
+        run: node ai/tt-move-order-benchmark.mjs
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-benchmark-report
+          path: |
+            artifacts/search-benchmark.json
+            artifacts/quiescence-ablation.json
+            artifacts/quiescence-depth-benchmark.json
+            artifacts/tt-move-order-benchmark.json
+          if-no-files-found: error
+          retention-days: 14
