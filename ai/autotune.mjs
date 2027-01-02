@@ -106,7 +106,7 @@ function orderedMoves(s,p,w,budget=null,preferredMove=null){
   // A node limit must never silently exclude moves based on board index.
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
     const next=move(s,i,p,w).state;
-    out.push({i,next,order:positionScore(next,p,w)+policyPreference(s.board,s.n,i,p)*0.2});
+    out.push({i,next,order:positionScore(next,p,w)+policyPreference(s.board,s.n,i,p)*1.5});
   }
   out.sort((a,b)=>{
     const ah=budget?.history.get(p+':'+a.i)??0,bh=budget?.history.get(p+':'+b.i)??0;
