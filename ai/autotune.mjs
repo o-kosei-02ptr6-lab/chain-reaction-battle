@@ -16,7 +16,7 @@ const BOUNDS = {
   exposureRisk:[0,5],isolationRisk:[0,4],opponentElimination:[0,8],ownColorLossRisk:[0,8],winDistance:[.1,4]
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const POLICY_MOVE_BONUS=1.5;
+const POLICY_MOVE_BONUS=4;
 const rng32=seed=>{let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}};
 export { sniperPower };
 export const bomb=(s,i,p)=>isBombSplit(s,i,p);
