@@ -53,13 +53,16 @@ jobs:
             console.log('POLICY_AUDIT ' + term + ' ' + excerpt);
             return term + ': ' + (i >= 0);
           });
-          writeFileSync('/tmp/policy-runtime-audit.txt', lines.join('\\n') + '\\n');\n          writeFileSync('/tmp/v10-module.mjs', source);
+          writeFileSync('/tmp/policy-runtime-audit.txt', lines.join('\n') + '\n');
+          writeFileSync('/tmp/v10-module.mjs', source);
           NODE
       - name: Upload browser policy integration audit
         uses: actions/upload-artifact@v4
         with:
           name: browser-policy-integration-audit
-          path: |\n            /tmp/policy-runtime-audit.txt\n            /tmp/v10-module.mjs
+          path: |
+            /tmp/policy-runtime-audit.txt
+            /tmp/v10-module.mjs
           if-no-files-found: error
           retention-days: 14
       - name: Run rule and AI tests
