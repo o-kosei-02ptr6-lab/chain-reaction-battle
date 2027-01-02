@@ -4,6 +4,7 @@ import { DEFAULT_WEIGHTS, choose } from '../ai/autotune.mjs';
 import { policyPreference, setLearnedPolicy } from '../ai/policy.mjs';
 
 const policy = JSON.parse(fs.readFileSync('ai/policy.json', 'utf8'));
+setLearnedPolicy(policy);
 const rng = seed => {
   let x = seed >>> 0 || 1;
   return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
@@ -39,7 +40,7 @@ for (let seed = 1; seed <= 40; seed++) {
       const learnedMove = choose(state, player, DEFAULT_WEIGHTS, { depth: 2, nodeLimit: 1800 });
       const changed = baselineMove !== learnedMove;
       if (changed) positionsWithChangedMove++;
-      rows.push({ seed, ply: state.ply, player, legalMoves: legal.length, supportedMoves: supported.length, baselineMove, learnedMove, changed });
+      rows.push({ seed, ply: state.ply, player, legalMoves: legal.length, supportedMoves: supported.length, meanAbsPreference: preferences.reduce((sum, value) => sum + Math.abs(value), 0) / Math.max(1, preferences.length), baselineMove, learnedMove, changed });
     }
     const legal = state.board.map((cell, i) => cell.o === state.turn ? i : -1).filter(i => i >= 0);
     if (!legal.length) break;
