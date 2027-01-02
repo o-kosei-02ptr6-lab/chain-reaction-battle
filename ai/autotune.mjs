@@ -16,6 +16,7 @@ const BOUNDS = {
   exposureRisk:[0,5],isolationRisk:[0,4],opponentElimination:[0,8],ownColorLossRisk:[0,8],winDistance:[.1,4]
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const POLICY_MOVE_BONUS=1.5;
 const rng32=seed=>{let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}};
 export { sniperPower };
 export const bomb=(s,i,p)=>isBombSplit(s,i,p);
@@ -106,7 +107,8 @@ function orderedMoves(s,p,w,budget=null,preferredMove=null){
   // A node limit must never silently exclude moves based on board index.
   for(let i=0;i<s.board.length;i++)if(s.board[i].o===p){
     const next=move(s,i,p,w).state;
-    out.push({i,next,order:positionScore(next,p,w)+policyPreference(s.board,s.n,i,p)*1.5});
+    const policy=policyPreference(s.board,s.n,i,p);
+    out.push({i,next,policy,order:positionScore(next,p,w)+policy*POLICY_MOVE_BONUS});
   }
   out.sort((a,b)=>{
     const ah=budget?.history.get(p+':'+a.i)??0,bh=budget?.history.get(p+':'+b.i)??0;
@@ -217,10 +219,11 @@ export function choose(s,p,w=DEFAULT_WEIGHTS,{depth=4,nodeLimit=1800,stats=null,
       if(budget.nodes>=budget.limit){complete=false;break}
       const result=search(candidate.next,p,w,currentDepth-1,alpha,Infinity,budget,1);
       if(!result.complete){complete=false;break}
-      if(result.value>iterationScore||(result.value===iterationScore&&candidate.i<iterationBest)){
-        iterationScore=result.value;iterationBest=candidate.i;
+      const adjustedValue=result.value+(candidate.policy??0)*POLICY_MOVE_BONUS;
+      if(adjustedValue>iterationScore||(adjustedValue===iterationScore&&candidate.i<iterationBest)){
+        iterationScore=adjustedValue;iterationBest=candidate.i;
       }
-      alpha=Math.max(alpha,iterationScore);
+      alpha=Math.max(alpha,result.value);
     }
     if(!complete)break;
     best=iterationBest;completedScore=iterationScore;completedDepth=currentDepth;
