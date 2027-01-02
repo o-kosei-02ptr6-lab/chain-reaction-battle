@@ -37,7 +37,24 @@ jobs:
           node --check /tmp/v10-module.mjs
       - name: Audit learned-policy integration in browser runtime
         run: |
-          node --input-type=module -e "import{readFileSync,writeFileSync}from'node:fs';import{gunzipSync}from'node:zlib';const html=gunzipSync(Buffer.from(readFileSync('web/v10.html.gz.b64','utf8').trim(),'base64')).toString('utf8');const m=html.match(/<script type=\\"module\\">([\\s\\S]*?)<\\/script>/);if(!m)throw Error('v10 module script missing');const s=m[1];const terms=['policy.json','policyPreference','setLearnedPolicy'];for(const t of terms){const i=s.indexOf(t);console.log('POLICY_AUDIT '+t+' '+(i<0?'NOT_FOUND':s.slice(Math.max(0,i-180),Math.min(s.length,i+260)).replace(/\\s+/g,' ')));}writeFileSync('/tmp/policy-runtime-audit.txt',terms.map(t=>t+': '+s.includes(t)).join('\\n')+'\\n');"
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { gunzipSync } from 'node:zlib';
+          const html = gunzipSync(Buffer.from(readFileSync('web/v10.html.gz.b64', 'utf8').trim(), 'base64')).toString('utf8');
+          const open = '<script type="module">';
+          const start = html.indexOf(open);
+          const end = html.indexOf('</script>', start);
+          if (start < 0 || end < 0) throw new Error('v10 module script missing');
+          const source = html.slice(start + open.length, end);
+          const terms = ['policy.json', 'policyPreference', 'setLearnedPolicy'];
+          const lines = terms.map(term => {
+            const i = source.indexOf(term);
+            const excerpt = i < 0 ? 'NOT_FOUND' : source.slice(Math.max(0, i - 180), Math.min(source.length, i + 260)).replace(/\\s+/g, ' ');
+            console.log('POLICY_AUDIT ' + term + ' ' + excerpt);
+            return term + ': ' + (i >= 0);
+          });
+          writeFileSync('/tmp/policy-runtime-audit.txt', lines.join('\\n') + '\\n');
+          NODE
       - name: Upload browser policy integration audit
         uses: actions/upload-artifact@v4
         with:
