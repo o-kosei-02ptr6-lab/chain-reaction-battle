@@ -57,13 +57,27 @@ export function recordPolicyGame(stats,moves,n,scoreA) {
       const after=decodeBoard(move.after);
       addOutcome(stats,'t:'+transitionPattern(board,after,n,move.cell,move.player,move.splitWaves),score);
     }
+    // Counterfactual credit: compare the played action with legal alternatives
+    // evaluated from the same pre-move position. The policy learns which local
+    // actions beat plausible alternatives, rather than copying the game result
+    // onto every action in the trajectory.
+    for (const alternative of move.counterfactual ?? []) {
+      if (!Number.isInteger(alternative.cell) || !Number.isFinite(alternative.value)) continue;
+      const playedValue = move.counterfactualPlayedValue;
+      if (!Number.isFinite(playedValue)) continue;
+      const margin = playedValue - alternative.value;
+      const result = margin > 0.25 ? 1 : margin < -0.25 ? 0 : 0.5;
+      addOutcome(stats, 'c:' + movePattern(board,n,move.cell,move.player) + ':' + move.cell, result);
+    }
   }
 }
 export function policyPreference(board,n,index,player) {
   const stateKey=board.map(cell=>cell.o<0?'0':String(cell.o*4+cell.v+1)).join('');
   const exact=learnedPolicy['s:'+n+':'+player+':'+stateKey+':'+index];
   if(exact)return preference(exact);
-  const base=preference(learnedPolicy['p:'+movePattern(board,n,index,player)]);
+  const pattern=movePattern(board,n,index,player);
+  const base=preference(learnedPolicy['p:'+pattern]);
+  const counterfactual=preference(learnedPolicy['c:'+pattern+':'+index]);
   // Reconstruct the move's immediate cascade to query learned before/after
   // transition patterns. Sniper shot decisions remain handled by the caller.
   let transition=0;
@@ -74,5 +88,5 @@ export function policyPreference(board,n,index,player) {
     const key='t:'+transitionPattern(board,result.state.board,n,index,player,result.split?.waves??0);
     transition=preference(learnedPolicy[key]);
   } catch { /* Ignore unavailable or non-legal reconstructed actions. */ }
-  return base*0.35+transition*0.65;
+  return base*0.25+transition*0.50+counterfactual*0.25;
 }
