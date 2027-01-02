@@ -13,17 +13,26 @@ const rows = [];
 let positionsWithPolicyEvidence = 0;
 let positionsWithChangedMove = 0;
 let totalSupportedMoves = 0;
+let totalNonzeroPreferences = 0;
+let totalAbsolutePreference = 0;
+let maxAbsolutePreference = 0;
 
-for (let seed = 1; seed <= 12; seed++) {
+for (let seed = 1; seed <= 40; seed++) {
   const random = rng(seed * 7919);
   let state = createGame({ players: 2, seed: seed * 104729, jobs: ['none', 'none'] });
   while (!state.gameOver && state.ply < 20) {
     if (samplePly.has(state.ply)) {
       const player = state.turn;
       const legal = state.board.map((cell, i) => cell.o === player ? i : -1).filter(i => i >= 0);
-      const supported = legal.filter(i => policyPreference(state.board, state.n, i, player) !== 0);
+      const preferences = legal.map(i => policyPreference(state.board, state.n, i, player));
+      const supported = preferences.filter(value => value !== 0);
       if (supported.length) positionsWithPolicyEvidence++;
       totalSupportedMoves += supported.length;
+      for (const value of preferences) {
+        if (value !== 0) totalNonzeroPreferences++;
+        totalAbsolutePreference += Math.abs(value);
+        maxAbsolutePreference = Math.max(maxAbsolutePreference, Math.abs(value));
+      }
       setLearnedPolicy({});
       const baselineMove = choose(state, player, DEFAULT_WEIGHTS, { depth: 2, nodeLimit: 1800 });
       setLearnedPolicy(policy);
@@ -44,6 +53,9 @@ const report = {
   sampledPositions: rows.length,
   positionsWithPolicyEvidence,
   totalSupportedMoves,
+  totalNonzeroPreferences,
+  meanAbsolutePreference: totalAbsolutePreference / Math.max(1, rows.reduce((sum, row) => sum + row.legalMoves, 0)),
+  maxAbsolutePreference,
   positionsWithChangedMove,
   changedMoveRate: rows.length ? positionsWithChangedMove / rows.length : 0,
   rows
@@ -55,6 +67,9 @@ console.log(JSON.stringify({
   sampledPositions: report.sampledPositions,
   positionsWithPolicyEvidence,
   totalSupportedMoves,
+  totalNonzeroPreferences,
+  meanAbsolutePreference: report.meanAbsolutePreference,
+  maxAbsolutePreference,
   positionsWithChangedMove,
   changedMoveRate: report.changedMoveRate
 }, null, 2));
