@@ -70,9 +70,22 @@ jobs:
           if ! git diff --quiet -- ai/weights.json ai/policy.json web/replays/latest.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add ai/weights.json ai/policy.json web/replays/latest.json
-            git commit -m "Publish replayable validation games and validated weights"
-            git push -o notification=false origin HEAD:setup/rule-audit-and-ai
+            mkdir -p /tmp/trained-output/ai /tmp/trained-output/web/replays
+            cp ai/weights.json /tmp/trained-output/ai/weights.json
+            cp ai/policy.json /tmp/trained-output/ai/policy.json
+            cp web/replays/latest.json /tmp/trained-output/web/replays/latest.json
+            git fetch origin setup/rule-audit-and-ai
+            git reset --hard origin/setup/rule-audit-and-ai
+            cp /tmp/trained-output/ai/weights.json ai/weights.json
+            cp /tmp/trained-output/ai/policy.json ai/policy.json
+            cp /tmp/trained-output/web/replays/latest.json web/replays/latest.json
+            if ! git diff --quiet -- ai/weights.json ai/policy.json web/replays/latest.json; then
+              git add ai/weights.json ai/policy.json web/replays/latest.json
+              git commit -m "Publish replayable validation games and validated weights"
+              git push -o notification=false origin HEAD:setup/rule-audit-and-ai
+            else
+              echo "Training outputs already match the current branch."
+            fi
           else
             echo "No replay data, learned policy, or validated weights changed."
           fi
