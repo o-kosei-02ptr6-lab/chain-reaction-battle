@@ -15,9 +15,14 @@ const trainingSeed=randomBytes(4).readUInt32LE(0)||1;
 const trainingRounds=30,seedsPerRound=2,validationGamesPerSeat=200;
 const checkpointExists=fs.existsSync(checkpointPath);
 let checkpoint=checkpointExists?JSON.parse(fs.readFileSync(checkpointPath,'utf8')):null;
-if(checkpoint && (checkpoint.version!==1 || checkpoint.trainingSeed==null)) throw new Error('Incompatible training checkpoint; refusing to overwrite it.');
-let diagnosticGames=checkpoint?.diagnosticGames??[];
 let restartLegacyPolicyCheckpoint=false;
+if(checkpoint && (checkpoint.version!==2 || checkpoint.trainingSeed==null)){
+  // A policy schema change requires fresh move-outcome sampling. Old checkpoints
+  // contain completed rounds without transition-pattern observations.
+  checkpoint=null;
+  restartLegacyPolicyCheckpoint=true;
+}
+let diagnosticGames=checkpoint?.diagnosticGames??[];
 
 // Older validation-phase checkpoints may predate outcome-trained move policy.
 // Such checkpoints cannot be treated as completed policy training: restart the
@@ -42,9 +47,9 @@ if(checkpoint?.phase==='validation'){
   tuned=tune({
     rounds:trainingRounds,seedsPerRound,seed,initialWeights:baseline,
     resume:checkpoint?.phase==='tuning'?checkpoint:null,initialPolicy,
-    onRound:progress=>{setLearnedPolicy(progress.policyStats);persistCheckpoint({version:1,phase:'tuning',trainingSeed:seed,...progress})}
+    onRound:progress=>{setLearnedPolicy(progress.policyStats);persistCheckpoint({version:2,phase:'tuning',trainingSeed:seed,...progress})}
   });
-  checkpoint={version:1,phase:'validation',trainingSeed:seed,tuned,
+  checkpoint={version:2,phase:'validation',trainingSeed:seed,tuned,
     validationSeeds:[],completedValidationSeeds:0,score:0,wins:0,losses:0,draws:0,
     firstScore:0,secondScore:0,rawScore:0,rawFirstScore:0,rawSecondScore:0,
     totalPlies:0,decisive:0,outcomes:[],pairedScores:[],pairedRawScores:[]};
